@@ -1,0 +1,28 @@
+<div class="topline"><div><h1>配队计算器</h1><span class="version">原神 7.3</span></div><div class="tools"><span id="status"></span><button class="reset text" id="reset"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3.5 10a8.5 8.5 0 1 1 .9 6M3 4v6h6"/></svg>重置</button></div></div>
+<div class="grid">
+<aside class="panel" id="settings">
+<div class="budget">
+<div class="line"><label for="gold" class="big">总金数</label>
+<div class="stepper"><button id="minus" aria-label="减少一金">−</button><input id="gold" type="number" inputmode="numeric" min="0" max="35" step="1" value="14"><button id="plus" aria-label="增加一金">+</button></div></div>
+<input aria-label="调整总金数" id="slide" type="range" min="0" max="35" step="1" value="14">
+<div id="ticks" class="line"></div>
+<div class="summary"><div>已计入 <strong id="used"></strong></div><i></i><div>还可投入 <strong id="left"></strong></div><a class="quick" href="#output" id="quick"></a></div>
+</div>
+<div class="conditions">
+<div class="line"><h2>角色配置</h2><button class="text clear" id="clear">清空配置</button></div>
+<div class="legend fields"><span>角色</span><span>命座</span><span>专武</span><span>条件</span></div>
+<div id="units"></div>
+<p class="hint">填入已有配置后允许继续加抽。选择「锁定」可固定该角色的命座和专武，并指定上场。</p>
+<div class="filters line"><label>主 C <select id="lead"><option value="-1">不限</option><option value="0">米提亚</option><option value="1">冰神</option><option value="4">木偶</option></select></label><label class="check"><input id="only" type="checkbox">仅五星角色</label></div>
+</div>
+</aside>
+<div id="output">
+<section class="optimal" id="best" aria-label="推荐方案"></section>
+<section class="panel alt" id="compare">
+<div class="line althead"><h2>同金数备选 <small id="count"></small></h2><label class="check"><input id="distinct" type="checkbox">只看不同阵容</label></div>
+<div id="ranked"></div><div id="pages"></div>
+</section>
+</div>
+</div>
+<div id="announce" role="status" class="sr"></div>
+<div class="fine">同档结果按理论全队秒伤排序，四星按满命计算。实际表现受充能、手法和怪物抗性影响。<button class="text clear" data-help>数据与假设</button></div>

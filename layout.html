@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f4f5fb">
+<title>@@TITLE@@</title>
+<style>@@CSS@@</style>
+</head>
+<body>
+<header><div class="wrap nav">
+<a class="brand" href="index.html"><svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="12" fill="#5447be"/><path d="M20 4Q22 18 35 20Q22 22 20 36Q18 22 5 20Q18 18 20 4Z" fill="#fff"/><path d="M9 9L20 14 31 9 26 20 31 31 20 26 9 31 14 20Z" fill="none" stroke="#c5bcff"/><circle cx="20" cy="20" r="2.5" fill="#725bdd"/></svg>星超导配队</a>
+<nav><a href="index.html" class="@@HOME@@">项目介绍</a><a href="calculator.html" class="@@CALC@@">配队计算器</a></nav>
+<button class="how text" data-help><span class="q">?</span>计算说明</button>
+</div></header>
+<main class="wrap">@@MAIN@@</main>
+<footer class="wrap"><span>SanDiegoPolis · Codex</span><span>原神 7.3　/　非官方配队工具</span></footer>
+<dialog id="guide" aria-labelledby="gtitle">
+<div class="line"><h2 id="gtitle">计算说明</h2><button aria-label="关闭" class="x" onclick="this.closest('dialog').close()">×</button></div>
+<h3>预算按整个账号计算</h3>
+<p>0 命本体、每个命座、每把限定专武各计 1 金。2+1 表示二命、专武精一，共 4 金。四星和常驻武器不计金。预算包含已投入的金数，不是剩余抽数。</p>
+<h3>怎么指定配置？</h3>
+<p><b>已有</b> 可以加命、加精炼或不上场，未上场的角色和没用上的专武仍会占用预算。<br><b>必上</b> 角色必须上场，允许继续加。<br><b>锁定</b> 角色必须上场，命座和专武精炼精确匹配。无专武时使用表内替代武器。<br><b>排除</b> 不让该角色入队，填过的投入仍计入总金数。</p>
+<h3>结果适用范围</h3>
+<p>按 34 条副词条、90 级角色、100 级敌人和 10% 基础抗性，比较单轮全队期望秒伤。四星按满命，达妮卡固定 30 条。木偶取长短轴较高值。未纳入八重神子。无专武按原表“不看隐金”档，含瓦列里的天空之刃和后台冰神的精一柔风游弦。</p>
+<p>数据共 23,768 条，覆盖米提亚、冰神、木偶三种主 C。后台冰神没有银昼测算，锁定银昼会限制可用队伍。原表先筛选再复算，结果只代表已收录方案。缺少匹配记录时不推算伤害。0、1 金仅作过渡建议。</p>
+<h3>查看原始资料</h3><p class="links">
+<a href="https://gensri.wiki/data/dt-mitia7.3.0-01/" target="_blank" rel="noopener">米提亚 ↗</a>
+<a href="https://gensri.wiki/data/dt-anastasya7.3.0-01/" target="_blank" rel="noopener">冰神 ↗</a>
+<a href="https://gensri.wiki/data/dt-sandrone7.3.0-01/" target="_blank" rel="noopener">木偶 ↗</a>
+<a href="https://guide.sudloh.com/mitya/team" target="_blank" rel="noopener">1 金配队 ↗</a></p>
+<p class="small">计算数据与头像来源于强度研究院。角色美术版权归原权利人。预算与角色配置保存在当前浏览器，不上传。</p>
+</dialog>
+<script>
+const images=@@IMAGES@@;
+@@ENGINE@@
+const DATA=@@DATA@@;
+@@COMMON@@
+@@APP@@
+</script>
+</body></html>
