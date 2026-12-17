@@ -25,12 +25,12 @@ const Ranking=(()=>{
  }
  function collect(base,s,expected){
    let examined=0,combos=0;
-   const topByMask=new Map();
+   const topByLead=new Map();
    let list=[];
    function add(row,count){
      examined++;combos+=count;
-     const last=topByMask.get(row.mask);
-     if(!last||priority(row,last)<0)topByMask.set(row.mask,row);
+     const key=S.lineupKey(row,true),last=topByLead.get(key);
+     if(!last||priority(row,last)<0)topByLead.set(key,row);
      list.push(row);
      if(expected>8000&&list.length>=4000)list=list.sort(priority).slice(0,2000);
    }
@@ -38,7 +38,8 @@ const Ranking=(()=>{
      if(expected>8000&&list.length>2000)list=list.sort(priority).slice(0,2000);
      const done=S.solve(list,s);
      if(done.results.length!==list.length||examined!==expected)throw Error('角色或卡池条件核对失败');
-     return {...done,lower:base.lower,higher:base.higher,examined,combos,different:Array.from(topByMask.values()).sort(priority)};
+     const differentByLead=Array.from(topByLead.values()).sort(priority);
+     return {...done,lower:base.lower,higher:base.higher,examined,combos,differentByLead,different:S.uniqueTeams(differentByLead)};
    }
    return {add,finish};
  }

@@ -6,7 +6,7 @@ const Solver = (() => {
   const isFive=id=>id<5||id===yaeId;
   const sigs = ['秘星典谕','银昼','白湖冬羽','春潮','超越之匙'];
   const cost = ({c,r}) => c+1+r;
-  const initial = (budget=14) => ({budget,pool:'all',pools:{},inventory:{},allowed:{},lead:-1,yae:1,requireYae:false,excludeFiveRoles:false,excludeFiveWeapons:false,only5:false,distinct:false,
+  const initial = (budget=14) => ({budget,pool:'all',pools:{},inventory:{},allowed:{},lead:-1,yae:1,requireYae:false,excludeFiveRoles:false,excludeFiveWeapons:false,only5:false,distinct:false,byLead:false,
     units:five.map(()=>({c:-1,r:0,rule:'owned'}))});
   const integer=(n,lo,hi)=>Number.isInteger(n)&&n>=lo&&n<=hi;
   const poolTypes=['all','character','weapon'];
@@ -31,6 +31,7 @@ const Solver = (() => {
       && (s.yae===undefined||integer(s.yae,0,6))
       && (s.requireYae===undefined||s.requireYae===false)
       && ['excludeFiveRoles','excludeFiveWeapons'].every(k=>s[k]===undefined||typeof s[k]==='boolean')
+      && (s.byLead===undefined||typeof s.byLead==='boolean')
       && typeof s.only5==='boolean' && typeof s.distinct==='boolean'
       && Array.isArray(s.units) && s.units.length===5 && s.units.every(u=>u&&
         integer(u.c,-1,6) && integer(u.r,0,5) && ['owned','fixed','bench','must','out'].includes(u.rule)
@@ -64,6 +65,15 @@ const Solver = (() => {
     const q=quotas[total];
     return q && weapons>=q.weapon && total-spent-weapons>=q.character ? total : -1;
   }
+  const lineupKey=(row,byLead=false)=>byLead?row.mask*16+row.lead:row.mask;
+  function uniqueTeams(sorted,byLead=false){
+    const keys=new Set();
+    return sorted.filter(row=>{
+      const k=lineupKey(row,byLead);
+      if(keys.has(k))return false;
+      keys.add(k);return true;
+    });
+  }
   function solve(data,s) {
     if(!valid(s)) throw new Error('配置超出范围');
     let spent=0,mandatory=0,excluded=0;
@@ -89,14 +99,11 @@ const Solver = (() => {
       if(total===s.budget) results.push(row);
     }
     results.sort((a,b)=>b.dps-a.dps||b.gold-a.gold);
-    const teams=new Set();
-    const different=results.filter(row=>{
-      if(teams.has(row.mask))return false;
-      teams.add(row.mask);return true;
-    });
+    const differentByLead=uniqueTeams(results,true);
+    const different=uniqueTeams(differentByLead);
     const nearest=[...levels].sort((a,b)=>a-b);
     const lower=nearest.filter(k=>k<s.budget).at(-1),higher=nearest.find(k=>k>s.budget);
-    return {spent,error,results,different,lower,higher};
+    return {spent,error,results,different,differentByLead,lower,higher};
   }
   function changes(row,s) {
     let added=[],stored=[];
@@ -137,6 +144,6 @@ const Solver = (() => {
     if(weapons.length||characters.length)throw new Error('预算与补抽数量不符');
     return steps;
   }
-  return {names,five,isFive,yaeId,sigs,poolAt,limits,schedule,initial,cost,valid,decode,solve,changes};
+  return {lineupKey,uniqueTeams,names,five,isFive,yaeId,sigs,poolAt,limits,schedule,initial,cost,valid,decode,solve,changes};
 })();
 if (typeof module!=='undefined' && module.exports) module.exports=Solver;

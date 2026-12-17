@@ -116,7 +116,13 @@ $('yaeOn').onclick=()=>chooseYae(true);
 $('yaeOff').onclick=()=>chooseYae(false);
 $('noWeapon').onchange=e=>{state.excludeFiveWeapons=e.target.checked;render()};
 $('only').onchange=e=>{state.only5=e.target.checked;render()};
-$('distinct').onchange=e=>{state.distinct=e.target.checked;page=0;alternatives();save()};
+function updateGrouping(){
+ if(state.distinct&&$('distinct').checked)state.byLead=$('byLead').checked;
+ state.distinct=$('distinct').checked;
+ page=0;alternatives();save();
+}
+$('distinct').onchange=updateGrouping;
+$('byLead').onchange=updateGrouping;
 function fresh(all) {
  backup=structuredClone(state);
  state=all?initial():{...initial(state.budget),yae:state.yae,excludeFiveRoles:state.excludeFiveRoles,excludeFiveWeapons:state.excludeFiveWeapons,inventory:state.inventory,allowed:state.allowed,split:state.split};
@@ -180,18 +186,26 @@ function deltas(r,top){
 }
 function alternatives(){
  const all=result.results;
- activeRows=state.distinct?result.different:all;
+ const split=state.distinct&&state.byLead;
+ $('byLead').disabled=!state.distinct;
+ $('byLead').checked=split;
+ const grouped=split?result.differentByLead:result.different;
+ activeRows=state.distinct?grouped:all;
+ const label=document.querySelector('#recalc > span');
+ if(label&&/^全档(精算|快算) · /.test(label.textContent)){
+   label.textContent=label.textContent.replace(/[\d,]+ 支队伍/,grouped.length+' 支队伍');
+ }
  const n=activeRows.length,top=all[0];
  $('compare').hidden=!top; if(!top)return;
  $('count').textContent=(n-1)+' 套'+(!state.distinct&&result.examined>n?'（仅列前 '+n+'）':'');
  const start=1+page*pageSize, pages=Math.ceil((n-1)/pageSize);
- $('ranked').innerHTML=n===1?`<p class="hint">${state.distinct&&all.length>1?'没有其他四人阵容，关闭筛选可看同队不同配置。':'当前条件仅有一套匹配记录。'}</p>`:
+ $('ranked').innerHTML=n===1?`<p class="hint">${state.distinct&&all.length>1?'没有其他匹配阵容，关闭筛选可看同队不同配置。':'当前条件仅有一套匹配记录。'}</p>`:
  activeRows.slice(start,start+pageSize).map((r,i)=>{
    const drop=(1-r.dps/top.dps)*100;
    return `<details class="altrow">
    <summary aria-label="第 ${i+start+1} 名，${r.members.map(nice).join('，')}，查看差异">
      <span class="rank">${String(i+start+1).padStart(2,'0')}</span>
-     <div class="minis">${r.members.map(m=>`<div class="mini">${icon(m.id)}<div><b>${shortName(m)}</b><span>${conf(m)}</span></div></div>`).join('')}</div>
+     <div class="minis">${r.members.map(m=>`<div class="mini${split&&m.id===r.lead?' lead-mini':''}">${icon(m.id)}<div><b>${shortName(m)}</b><span>${split&&m.id===r.lead?'主C ':''}${conf(m)}</span></div></div>`).join('')}</div>
      <div class="score"><b>${r.estimated?'≈':''}${fmt(r.dps)} <small>万/秒</small></b><span>${drop===0?'并列':drop<.01?'低于 0.01%':'−'+drop.toFixed(2)+'%'}</span></div>
      <span class="chev">⌄</span>
    </summary><div class="diff">与首选相比，${deltas(r,top)}。${r.method==='exact'?'本队武器已经逐组精算。':'快算已按全队伤害筛选下位武器。'}${r.axis?'木偶采用'+axis(r)+'。':''}</div>
@@ -350,7 +364,7 @@ function verify(row){
 }
 document.addEventListener('click',e=>{
  const el=e.target.closest('[data-verify]');if(!el)return;
- const row=[...result.results,...result.different].find(r=>r.plan?.join('/')===el.dataset.verify);
+ const row=[...result.results,...result.differentByLead].find(r=>r.plan?.join('/')===el.dataset.verify);
  verify(row);
 });
 function whole(task){
@@ -380,7 +394,7 @@ function whole(task){
 function complete(task,done,exact=false){
  result=done;display(document.activeElement===$('gold'));
  const n=countFmt(result.combos);
- const text=`${exact?'全档精算':'全档快算'} · ${countFmt(result.examined)} 套配置，${result.different.length} 支队伍，${n} 组武器`;
+ const text=`${exact?'全档精算':'全档快算'} · ${countFmt(result.examined)} 套配置，${(state.distinct&&state.byLead?result.differentByLead:result.different).length} 支队伍，${n} 组武器`;
  const actions=[];
  if(!exact&&Supplement.available){
   if(result.results[0].method!=='exact')actions.push(['精算首选',()=>verify(result.results[0])]);
@@ -393,7 +407,7 @@ function complete(task,done,exact=false){
  status(text,actions);
 }
 function render(preserve=false){
- const fingerprint=JSON.stringify({...state,distinct:false});
+ const fingerprint=JSON.stringify({...state,distinct:false,byLead:false});
  if(fingerprint===lastKey&&result){inputs(preserve);return}
  if(halt)halt();halt=null;
  if($('checkDialog').open){stopCheck();$('checkDialog').close()}
@@ -403,7 +417,7 @@ function render(preserve=false){
  const {base,q}=task;
  result=base;save();meter.hidden=true;
  if(base.error||!q.count){
-   result={...base,results:[],different:[]};display(preserve);return;
+   result={...base,results:[],different:[],differentByLead:[]};display(preserve);return;
  }
  const run=Ranking.sweep(task,equip,state),large=q.count>6000;
  if(!large){

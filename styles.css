@@ -289,3 +289,14 @@ dialog::backdrop{background:#12133180;backdrop-filter:blur(4px)}dialog h2{font-s
 #gearDialog .gearNav [hidden]{display:none}
 #gearDialog .weapon-tag{overflow-wrap:anywhere}
 @media(max-width:365px){#openGear{font-size:12px;min-width:90px}}
+
+.roster-options{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap}
+.roster-options label{min-height:28px;cursor:pointer}
+.roster-options label:has(:disabled){cursor:default;color:#888da4}
+.althead{flex-wrap:wrap}
+.minis .lead-mini .avatar{outline:2px solid #7868d8;outline-offset:1px}
+.minis .lead-mini b{color:var(--accent)}
+.minis .lead-mini span{color:var(--accent);white-space:nowrap}
+.altrow span.score-tag{font-size:11px;color:#536a73}
+@media(max-width:610px){.roster-options{width:100%;gap:2px 12px}.althead{gap:3px}.roster-options .check{font-size:12px}.lead-mini span{font-size:10px}}
+@media(max-width:380px){.roster-options{gap:2px 9px}.roster-options .check{font-size:11px}.roster-options .check input{width:14px;height:14px}}
