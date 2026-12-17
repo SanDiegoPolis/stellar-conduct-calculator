@@ -30,10 +30,18 @@ const saved=await page.evaluate(()=>{
 await page.reload();await score('75.63');
 assert.equal(await L('weaponGold').inputValue(),'1');
 assert.equal(await L('characterGold').inputValue(),'1');
-assert.equal(await L('autoSplit').isChecked(),false);
+assert.equal(await L('autoSplit').isDisabled(),false);
 assert.equal(await page.locator('#slots,#mass,.itinerary').count(),0);
 await L('best').locator('summary').click();assert.match(await L('best').innerText(),/角色池 1 金.*武器池 1 金/);
-await L('autoSplit').check();await score('83.93');
+await page.evaluate(()=>{
+ const k='stellar-73-account-v1',x=JSON.parse(localStorage.getItem(k));
+ x.split={kind:'weapon',amount:1};localStorage.setItem(k,JSON.stringify(x));
+});
+await page.reload();await score('75.63');
+await L('plus').click();assert.match(await txt('#freeGold'),/剩余 1 金/);
+await page.reload();assert.equal(await L('characterGold').inputValue(),'1');
+assert.equal(await L('weaponGold').inputValue(),'1');
+await L('minus').click();await L('autoSplit').click();await score('83.93');
 await page.setViewportSize({width:390,height:850});await gold(35);
 assert.equal(await page.locator('.quota').count(),2);
 assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

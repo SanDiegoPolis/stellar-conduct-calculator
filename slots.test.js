@@ -94,3 +94,27 @@ test('Validate legacy, invalid and out-of-budget slot settings',()=>{
  assert.equal(result.results.length,42);assert.equal(result.results[0].dps,675255);
  assert.ok(S.solve(records,{...acct,budget:result.higher}).results.length);
 });
+
+test('Independent minimums match unrestricted search filtered by new purchases',()=>{
+ const s=restricted(S.initial(13)),base=P.enumerate(t,s);
+ const rows=S.solve(records,s).results;
+ for(let character=0;character<=3;character++)for(let weapon=0;weapon<=3-character;weapon++){
+   s.split={character,weapon};
+   const fits=r=>totals(r,s).character>=character&&totals(r,s).weapon>=weapon;
+   assert.deepEqual(S.limits(s,10),{character,weapon,all:3-character-weapon});
+   const plans=P.enumerate(t,s);
+   assert.deepEqual(plans,base.filter(p=>fits(P.unpack(t,p,1,'',S.sigs))));
+   const z=S.solve(records,s);
+   assert.deepEqual(z.results,rows.filter(fits));
+   for(const p of plans)check(P.unpack(t,p,1,'',S.sigs),s);
+ }
+ s.split={character:1,weapon:1};
+ s.budget=11;
+ assert.equal(P.planQuery(t,s).count,0);
+ assert.match(S.solve(records,s).error,/还差 1 金/);
+ assert.equal(S.solve(records,s).results.length,0);
+ s.budget=13;assert.equal(P.planQuery(t,s).count,611);
+ for(const split of [{character:1},{weapon:1},{character:35,weapon:1},{character:0,weapon:-1},{character:1.2,weapon:0}]){
+    assert.equal(S.valid({...s,split}),false);
+ }
+});

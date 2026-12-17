@@ -15,8 +15,7 @@ try{
    const next={...initial(),...saved,requireYae:false};
    if(Solver.valid(next)){
      const spent=next.units.reduce((n,u)=>n+cost(u),0),old=Solver.limits(next,spent);
-     if(!('split' in saved)&&old.all===0&&next.budget>spent)
-       next.split=old.character===0?{kind:'character',amount:0}:{kind:'weapon',amount:old.weapon};
+     next.split=old.character||old.weapon?{character:old.character,weapon:old.weapon}:null;
      next.pool='all';next.pools={};
      for(const [id,v] of Object.entries(next.inventory))if(!GEAR.items[id]||!Number.isInteger(v?.count)||v.count<0||v.count>4||!Number.isInteger(v.ref)||v.ref<1||v.ref>5)delete next.inventory[id];
      for(const [id,a] of Object.entries(next.allowed))if(!Array.isArray(a)||!a.every(w=>GEAR.pools[id]?.includes(w)))delete next.allowed[id];
@@ -67,46 +66,46 @@ $('units').onchange=e=>{
  render();
 };
 const remaining=()=>Math.max(0,state.budget-state.units.reduce((n,u)=>n+cost(u),0));
-function splitValues(){
- const room=remaining();
- if(state.split)return Solver.limits(state,state.budget-room);
- const top=result?.results[0];
- if(!top)return {character:null,weapon:null};
- const weapon=top.members.reduce((n,m)=>n+(m.id<5?Math.max(0,m.r-state.units[m.id].r):0),0);
- return {character:room-weapon,weapon};
-}
+const splitValues=()=>state.split||{character:0,weapon:0};
 function splitControls(){
- const room=remaining(),v=splitValues();
- $('autoSplit').checked=!state.split;
+ const room=remaining(),v=splitValues(),free=room-v.character-v.weapon;
+ $('autoSplit').disabled=!v.character&&!v.weapon;
+ $('freeGold').textContent=free<0?'还差 '+(-free)+' 金':free===0?(room?'已全部指定':'暂无新增投入'):'剩余 '+free+' 金自动分配';
+ $('freeGold').classList.toggle('bad',free<0);
+ const top=result?.results[0],pick=$('poolPick');
+ pick.hidden=!top||!room;
+ if(!pick.hidden){
+   const weapon=top.members.reduce((n,m)=>n+(m.id<5?Math.max(0,m.r-state.units[m.id].r):0),0);
+   pick.textContent=(result.examined?'首选合计':'初筛合计')+'　角色池 '+(room-weapon)+' 金 · 武器池 '+weapon+' 金';
+ }
  for(const kind of ['character','weapon']){
    const input=$(kind+'Gold');
-   input.disabled=!room;input.max=room;input.placeholder='—';
-   if(document.activeElement!==input||input.value!==''||!room)input.value=room?(v[kind]??''):0;
+   input.disabled=!room&&!v[kind];input.max=Math.max(v[kind],v[kind]+free);
+   if(document.activeElement!==input||input.value!==''||!room)input.value=v[kind];
    document.querySelectorAll('[data-split="'+kind+'"]').forEach(b=>{
-     b.disabled=!room||(+b.dataset.delta<0?(v[kind]??0)<=0:v[kind]===room);
+     b.disabled=+b.dataset.delta<0?!v[kind]:free<=0;
    });
  }
 }
 function splitSet(kind,n){
  if(!Number.isFinite(n))return;
- const amount=Math.min(remaining(),Math.max(0,Math.round(n)));
- state.split={kind,amount};render();
+ const v=splitValues(),free=remaining()-v.character-v.weapon;
+ const amount=Math.min(v[kind]+Math.max(0,free),Math.max(0,Math.round(n)));
+ const next={...v,[kind]:amount};
+ state.split=next.character||next.weapon?next:null;render();
 }
 for(const kind of ['character','weapon']){
  const input=$(kind+'Gold');
  input.onfocus=()=>input.select();
- input.oninput=()=>{if(input.value!==''&&input.valueAsNumber<=remaining())splitSet(kind,input.valueAsNumber)};
+ input.oninput=()=>{if(input.value!==''&&Number.isInteger(input.valueAsNumber)&&input.valueAsNumber<=+input.max)splitSet(kind,input.valueAsNumber)};
  input.onchange=()=>{if(input.value!=='')splitSet(kind,input.valueAsNumber)};
  input.onblur=splitControls;
  input.onkeydown=e=>{if(e.key==='Enter')input.blur()};
 }
 document.querySelectorAll('[data-split]').forEach(b=>b.onclick=()=>{
- const kind=b.dataset.split;splitSet(kind,(splitValues()[kind]??0)+Number(b.dataset.delta));
+ const kind=b.dataset.split;splitSet(kind,splitValues()[kind]+Number(b.dataset.delta));
 });
-$('autoSplit').onchange=e=>{
- if(e.target.checked){state.split=null;render()}
- else splitSet('weapon',splitValues().weapon??0);
-};
+$('autoSplit').onclick=()=>{state.split=null;render()};
 $('lead').onchange=e=>{state.lead=+e.target.value;render()};
 $('yaeName').innerHTML=icon(Solver.yaeId)+'<b>八重神子</b><span>0 金</span>';
 $('yae').innerHTML=options(Array.from({length:7},(_,i)=>[i,i+' 命']));
@@ -166,7 +165,7 @@ function unmatched(){
  const message=easy?(g?'米提亚 0 命搭配三位四星，暂无同口径秒伤。':'使用四星普通超导过渡，暂无同口径秒伤。'):(error||'当前收录的阵容无法在这些条件下正好用完预算。可调整金数，或检查角色上场限制。');
  const need=Solver.limits(state,result.spent);
  const poolReason=g>=2&&!error&&!easy&&(need.weapon||need.character)?
-    '没有能按指定卡池正好花完预算的方案。请检查角色锁定和精炼上限，或打开「自动分配」。':'';
+    '没有能按指定卡池正好花完预算的方案。请检查角色锁定和精炼上限，或点击「清除限制」。':'';
  const picks=[lower,higher].filter(k=>k!==undefined);
  const silver=state.units[1].rule==='fixed'&&state.units[1].r>0;
  return `${glow()}<div class="empty"><h2>${easy?g+' 金过渡建议':error?'请检查配置':'暂无匹配方案'}</h2>

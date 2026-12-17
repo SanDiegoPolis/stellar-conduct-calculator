@@ -28,6 +28,7 @@ const Planner = (() => {
     const room=s.budget-spent, pool=[];
     if(room<0 || s.budget<1)return {count:0,plans:function*(){}};
     const q=limits(s,spent),maxW=room-q.character;
+    if(q.weapon>maxW)return {count:0,plans:function*(){}};
     const forced=s.units.map((u,i)=>['must','fixed'].includes(u.rule)?i:-1).filter(i=>i>=0);
     for(let ti=0;ti<templates.teams.length;ti++){
       const {slots}=templates.teams[ti], ids=slots.map(slot=>slot[0]);

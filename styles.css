@@ -236,8 +236,14 @@ dialog::backdrop{background:#12133180;backdrop-filter:blur(4px)}dialog h2{font-s
 
 .refine{white-space:nowrap}@media(max-width:610px){.gear .refine{display:block;color:#c1bdeb}.card .gear{word-break:normal;overflow-wrap:anywhere}}
 
-.allocation{border-bottom:1px solid var(--line)}.allocation .line{margin-bottom:12px}
-.allocation .check{color:var(--accent)}
+.allocation{border-bottom:1px solid var(--line)}
+.allocation .line{margin-bottom:6px}
+#poolHint,#poolPick{color:var(--muted);font-size:14px;line-height:1.55}
+#poolHint{margin-bottom:9px}
+#freeGold{font-weight:600;color:var(--accent)}
+#poolPick{margin-top:8px;font-variant-numeric:tabular-nums}
+#autoSplit:disabled{visibility:hidden}
+@media(max-width:365px){#poolHint,#poolPick{font-size:13px}}
 .pool-counters{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .quota{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:7px 8px;border-radius:10px;font-size:13px;color:#5041b3;background:#f0eeff;font-weight:600;white-space:nowrap}
 .quota:last-child{background:#e8f6f6;color:#146968}

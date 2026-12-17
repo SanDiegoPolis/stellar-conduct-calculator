@@ -10,8 +10,10 @@
 
 </div>
 <section class="allocation" aria-label="新增预算分配">
-<div class="line"><h2>新增投入</h2><label class="check"><input id="autoSplit" type="checkbox" checked>自动分配</label></div>
-<div class="pool-counters"><div class="quota">角色池<span><button type="button" data-split="character" data-delta="-1" aria-label="角色池减少一金">−</button><input type="number" id="characterGold" inputmode="numeric" min="0" step="1" aria-label="角色池金数"><button type="button" data-split="character" data-delta="1" aria-label="角色池增加一金">+</button></span></div><div class="quota">武器池<span><button type="button" data-split="weapon" data-delta="-1" aria-label="武器池减少一金">−</button><input type="number" id="weaponGold" inputmode="numeric" min="0" step="1" aria-label="武器池金数"><button type="button" data-split="weapon" data-delta="1" aria-label="武器池增加一金">+</button></span></div></div>
+<div class="line"><h2>新增投入</h2><button type="button" class="text clear" id="autoSplit">清除限制</button></div>
+<div id="poolHint">每池填最低金数，<span id="freeGold"></span></div>
+<div class="pool-counters"><div class="quota">角色池<span><button type="button" data-split="character" data-delta="-1" aria-label="角色池减少一金">−</button><input type="number" id="characterGold" inputmode="numeric" min="0" step="1" aria-label="角色池最低投入金数"><button type="button" data-split="character" data-delta="1" aria-label="角色池增加一金">+</button></span></div><div class="quota">武器池<span><button type="button" data-split="weapon" data-delta="-1" aria-label="武器池减少一金">−</button><input type="number" id="weaponGold" inputmode="numeric" min="0" step="1" aria-label="武器池最低投入金数"><button type="button" data-split="weapon" data-delta="1" aria-label="武器池增加一金">+</button></span></div></div>
+<div id="poolPick" aria-live="polite" hidden></div>
 </section>
 <div class="conditions">
 <div class="line"><h2>角色配置</h2>

@@ -13,6 +13,11 @@ const Solver = (() => {
   // Absolute budget positions survive +/- and changes to owned investments.
   const poolAt=(s,g)=>s.pools?.[g]??s.pool??'all';
   function limits(s,spent,end=s.budget){
+    if(s.split && !s.split.kind){
+      const {character,weapon}=s.split;
+      return {character,weapon,all:Math.max(0,end-spent-character-weapon)};
+    }
+    // Older saves linked one input to its complement. Decode both before migration.
     if(s.split){
       const room=Math.max(0,end-spent),part=Math.min(s.split.amount,room);
       const weapon=s.split.kind==='weapon'?part:room-part;
@@ -24,7 +29,8 @@ const Solver = (() => {
   }
   function valid(s) {
     return s && integer(s.budget,0,35) && [-1,0,1,4].includes(s.lead)
-      && (s.split==null||(['character','weapon'].includes(s.split.kind)&&integer(s.split.amount,0,35)))
+      && (s.split==null||(['character','weapon'].includes(s.split.kind)&&integer(s.split.amount,0,35))
+        ||(s.split.kind===undefined&&integer(s.split.character,0,35)&&integer(s.split.weapon,0,35-s.split.character)))
       && (s.pool===undefined||poolTypes.includes(s.pool))
       && (s.pools===undefined||(s.pools && typeof s.pools==='object' && !Array.isArray(s.pools)
         && Object.entries(s.pools).every(([g,p])=>String(+g)===g && integer(+g,1,35)&&poolTypes.includes(p))))
@@ -88,10 +94,11 @@ const Solver = (() => {
     const q=quotas[s.budget];
     let error='';
     if(spent>s.budget)error='配置已占 '+spent+' 金，超过预算 '+(spent-s.budget)+' 金。';
+    else if(q.character+q.weapon>s.budget-spent)error='两池最低投入共 '+(q.character+q.weapon)+' 金，还差 '+(q.character+q.weapon+spent-s.budget)+' 金。请增加总金数或降低最低投入。';
     else if(mandatory===31)error='四人队最多指定 4 位角色上场，请放开至少一位。';
     else if(s.lead!==-1 && (excluded&(1<<s.lead)))error='指定的主 C 已被排除，请更改主 C 或角色条件。';
     else if(s.only5 && five.filter((_,i)=>!(excluded&(1<<i))).length+(s.excludeFiveRoles?0:1)<4)error='可用五星不足四人，请允许四星补位或减少排除的角色。';
-    else if(s.budget>0&&q.weapon===s.budget&&s.units.every(u=>u.c===-1))error='仅武器池不能新增角色。请先填写已有角色，或将至少一金改为「角色池」或「不限」。';
+    else if(s.budget>0&&q.weapon===s.budget&&s.units.every(u=>u.c===-1))error='仅武器池不能新增角色。请先填写已有角色，或减少武器池的最低投入。';
     for (const row of data) {
       const total=evaluate(row,s,spent,mandatory,excluded,quotas);
       if(total<0||total>35)continue;
@@ -123,7 +130,7 @@ const Solver = (() => {
   // Construct a witness schedule. Never count unused copies or owned refines as purchases.
   function schedule(row,s){
     const spent=s.units.reduce((n,u)=>n+cost(u),0);
-    const reserved=limits(s,spent), steps=[],characters=[],weapons=[];
+    const reserved=s.split?{character:0,all:s.budget-spent}:limits(s,spent), steps=[],characters=[],weapons=[];
     for(const m of row.members){
       if(m.id>=5)continue;
       const u=s.units[m.id];
@@ -132,7 +139,7 @@ const Solver = (() => {
     }
     const held=new Set(s.units.map((u,i)=>u.c<0?-1:i));
     for(let g=spent+1;g<=s.budget;g++){
-      const rule=poolAt(s,g);
+      const rule=s.split?'all':poolAt(s,g);
       const pool=rule==='all'?(characters.length>reserved.character?'character':'weapon'):rule;
       reserved[rule]--;
       const idx=pool==='weapon'?Math.max(0,weapons.findIndex(x=>held.has(x.id))):0;
