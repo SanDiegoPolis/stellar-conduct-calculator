@@ -6,7 +6,7 @@ const base=S.decode(require('./data.json'));
 const snapshots=require('./simulations.json').map(([k,d,a])=>P.unpack(catalog,k.split('/').map(Number),d,a,S.sigs));
 const modeList=['all','character','weapon'];
 const setup=g=>{
- const s=S.initial(g);
+ const s=S.initial(g);s.excludeFiveRoles=true;
  s.units=[2,0,0,0,2].map((c,i)=>({c,r:i===4?1:0,rule:[0,4].includes(i)?'must':'owned'}));
  return s;
 };
@@ -53,6 +53,7 @@ test('Both query paths enforce the same independent incremental constraints',()=
  inputs[1].units[2].rule='fixed';inputs[1].units[3].rule='bench';
  inputs[3].units[0]={c:2,r:1,rule:'must'};inputs[3].units[2]={c:0,r:0,rule:'owned'};
  for(const s of inputs) {
+   s.excludeFiveRoles=true;
    const z=S.solve(base,s);
    const full=P.enumerate(catalog,s);
    for(const pool of ['character','weapon']){

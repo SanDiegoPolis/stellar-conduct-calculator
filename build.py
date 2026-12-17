@@ -24,12 +24,13 @@ def offline():
 
 def build():
     data=json.loads(read('data.json'))
-    demo={'count':{},'kits':data['kits'],'rows':[]}
-    for gold in [5,9,14,21,35]:
-        group=[r for r in data['rows'] if r[0]==gold]
-        demo['count'][gold]=len(group)
-        demo['rows'].append(max(group,key=lambda x:x[1]))
-    images=['data:image/webp;base64,'+base64.b64encode(Path('assets',str(i)+'.webp').read_bytes()).decode('ascii') for i in range(11)]
+    demo=json.loads(read('demos.json'))
+    images=['data:image/webp;base64,'+base64.b64encode(Path('assets',str(i)+'.webp').read_bytes()).decode('ascii') for i in range(12)]
+    baseline=json.loads(read('simulations.json'))+json.loads(read('yae.json'))+json.loads(read('anchors.json'))
+    demoWeapons=json.loads(read('verified.json'))
+    assets='\n'.join('const '+n+'='+script_data(v)+';' for n,v in [
+        ('CATALOG',json.loads(read('templates.json'))),('GEAR',json.loads(read('gear.json'))),
+        ('MEASURED',json.loads(read('measurements.json'))),('PRECALC',baseline),('CHECKED',demoWeapons)])
     dest=Path('dist')
     dest.mkdir(exist_ok=True)
     for home in [False,True]:
@@ -39,7 +40,7 @@ def build():
                 'ENGINE':read('solver.js'),'IMAGES':script_data(images),
                 'DATA':script_data(demo if home else data),
                 'COMMON':read('common.js'),'APP':read('site.js' if home else 'app.js'),
-                'EXTRA':'' if home else read('planner.js')+'\nconst CATALOG='+script_data(json.loads(read('templates.json')))+';\nconst PRECALC='+script_data(json.loads(read('simulations.json')))+';\n'+read('supplement.js'),
+                'EXTRA':'' if home else '\n'.join([read('planner.js'),read('equipment.js'),assets,read('ranking.js'),read('supplement.js')]),
                 'LOCAL_LIB':'' if home else offline()}
         page=read('layout.html')
         for k,v in values.items():page=page.replace('@@'+k+'@@',v)

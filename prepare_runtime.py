@@ -4,23 +4,28 @@ from urllib.parse import urlsplit, unquote
 import re,sys,json,gzip,hashlib
 def templates(folder):
     names=['米提亚','安娜丝塔夏','奥黛塔','达妮卡','桑多涅','瓦列里','砂糖','阿罗夏']
+    yae_name='八重神子'
+    name_to_id={name:i for i,name in enumerate(names)}
+    name_to_id[yae_name]=11
     teams=[]
+    yae_teams=[]
     for lead,file in [(0,'mitia'), (1,'anastasya'),(4,'sandrone')]:
         meta=json.loads((folder/(file+'.json')).read_bytes())['meta']
         assert meta['calculatorBuild']=='20261388'
         for team in meta['teams']:
-            if any(n not in names for n in team['members']): continue
-            ids=[names.index(n) for n in team['members']]
+            if any(n not in name_to_id for n in team['members']): continue
+            ids=[name_to_id[n] for n in team['members']]
             assert ids[0]==lead
             slots=[]
             for i,n,b,wset,art in zip(ids,team['members'],team['bases']['hidden'],team['setIds'],team['sets']):
                 base=[b['id'],b['name'],b['refine']]
-                if i==0:base=[14437,'凝雪沉心',5]
+                if i in (0,11):base=[14437,'凝雪沉心',5]
                 if i==1 and lead!=1:base=[15437,'柔风游弦',5]
                 signature=meta['signatures'][n]['id'] if i<5 and (i!=1 or lead==1) else 0
                 slots.append([i,n,*base,signature,wset,art])
-            teams.append(dict(tid=team['id'],slots=slots))
-    return dict(teams=teams,danica=meta['danicaLoadout'])
+            target=yae_teams if 11 in ids else teams
+            target.append(dict(tid=team['id'],slots=slots))
+    return dict(teams=teams+yae_teams,danica=meta['danicaLoadout'])
 
 def cache_engine(folder):
     origin='https://tcs.gensri.wiki'

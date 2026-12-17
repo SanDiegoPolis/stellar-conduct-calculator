@@ -6,10 +6,10 @@ const records=S.decode(require('./data.json'));
 const cache=require('./simulations.json').map(([k,d,a])=>P.unpack(t,k.split('/').map(Number),d,a,S.sigs));
 const modes=['character','weapon','all'];
 function owned(s){
- s.units=[2,2,0,0,2].map(c=>({c,r:0,rule:'owned'}));return s;
+ s.excludeFiveRoles=true;s.units=[2,2,0,0,2].map(c=>({c,r:0,rule:'owned'}));return s;
 }
 function restricted(s){
- s.units=[2,0,0,0,2].map((c,i)=>({c,r:i===4?1:0,rule:i===0||i===4?'must':'owned'}));return s;
+ s.excludeFiveRoles=true;s.units=[2,0,0,0,2].map((c,i)=>({c,r:i===4?1:0,rule:i===0||i===4?'must':'owned'}));return s;
 }
 const signature=row=>row.members.map(m=>m.id+'-'+m.c+'-'+m.r).join('/');
 function totals(row,s){

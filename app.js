@@ -1,4 +1,6 @@
 const data=Solver.decode(DATA);
+const equip=Equipment.create(CATALOG,GEAR,MEASURED,PRECALC,CHECKED);
+const countFmt=n=>n.toLocaleString('zh-CN');
 const key='stellar-73-account-v1';
 const demo=/^#demo=(\d{1,2})$/.exec(location.hash);
 const preview=Boolean(demo&&+demo[1]<=35);
@@ -89,11 +91,17 @@ $('pool').onclick=e=>{
 document.addEventListener('click',e=>{if(!e.target.closest('#mass'))$('mass').open=false;});
 $('mass').addEventListener('keydown',e=>{if(e.key==='Escape'){$('mass').open=false;$('mass').querySelector('summary').focus()}});
 $('lead').onchange=e=>{state.lead=+e.target.value;render()};
+$('yaeName').innerHTML=icon(Solver.yaeId)+'<b title="八重神子">神子</b>';
+$('yae').innerHTML=options(Array.from({length:7},(_,i)=>[i,i+' 命']));
+$('yae').onchange=e=>{state.yae=+e.target.value;render()};
+$('yaeRule').onchange=e=>{state.requireYae=e.target.value==='must';render()};
+$('noWeapon').onchange=e=>{state.excludeFiveWeapons=e.target.checked;render()};
+$('noRole').onchange=e=>{state.excludeFiveRoles=e.target.checked;render()};
 $('only').onchange=e=>{state.only5=e.target.checked;render()};
 $('distinct').onchange=e=>{state.distinct=e.target.checked;page=0;alternatives();save()};
 function fresh(all) {
  backup=structuredClone(state);
- state=all?initial():{...initial(state.budget),pool:state.pool,pools:{...state.pools}};
+ state=all?initial():{...initial(state.budget),yae:state.yae,excludeFiveRoles:state.excludeFiveRoles,excludeFiveWeapons:state.excludeFiveWeapons,pool:state.pool,pools:{...state.pools}};
  render();
  $('status').innerHTML='<button class="text clear" id="undo">撤销重置</button>';
  $('undo').onclick=()=>{state=backup;render()};
@@ -108,6 +116,13 @@ function inputs(preserve){
  slotControls(used,n);
  $('used').textContent=used+' 金';$('left').textContent=(n>=used?n-used:'超出 '+(used-n))+' 金';
  $('left').classList.toggle('bad',used>n);
+ $('yae').value=state.yae;
+ $('yaeRule').value=state.requireYae?'must':'auto';
+ $('noWeapon').checked=state.excludeFiveWeapons;$('noRole').checked=state.excludeFiveRoles;
+ $('yae').disabled=$('yaeRule').disabled=state.excludeFiveRoles;
+ $('yaeRow').classList.toggle('inactive',state.excludeFiveRoles);
+ $('subNote').textContent=(state.excludeFiveRoles?'神子不参与配队。':'神子按所选命座免费入队。')+
+  (state.excludeFiveWeapons?'仅用三星、四星替代武器，计金专武仍可用。':'下位武器含已有精 1 五星，按全队秒伤择优。');
  $('only').checked=state.only5;$('lead').value=state.lead;$('distinct').checked=state.distinct;
  state.units.forEach((u,i)=>{
    $('c'+i).value=u.c;$('r'+i).value=u.r;$('rule'+i).value=u.rule;
@@ -118,7 +133,7 @@ function inputs(preserve){
 }
 function unmatched(){
  const {error,lower,higher}=result,g=state.budget;
- const easy=!error&&g<2 && !state.only5&&(state.lead===-1||(g===1&&state.lead===0))&&
+ const easy=!error&&(!state.requireYae||state.excludeFiveRoles)&&g<2 && !state.only5&&(state.lead===-1||(g===1&&state.lead===0))&&
     state.units.every((u,i)=>i===0?u.rule!=='out'&&u.c<g&&(u.rule!=='bench'||u.c===g-1):u.c===-1&&u.rule!=='fixed'&&u.rule!=='must');
  const ids=g?[0,8,6,5]:[9,10,8,6];
  const message=easy?(g?'米提亚 0 命搭配三位四星，暂无同口径秒伤。':'使用四星普通超导过渡，暂无同口径秒伤。'):(error||'当前收录的阵容无法在这些条件下正好用完预算。可调整金数，或检查角色上场限制。');
@@ -150,7 +165,7 @@ function alternatives(){
  activeRows=state.distinct?result.different:all;
  const n=activeRows.length,top=all[0];
  $('compare').hidden=!top; if(!top)return;
- $('count').textContent=(n-1)+' 套';
+ $('count').textContent=(n-1)+' 套'+(!state.distinct&&result.examined>n?'（仅列前 '+n+'）':'');
  const start=1+page*pageSize, pages=Math.ceil((n-1)/pageSize);
  $('ranked').innerHTML=n===1?`<p class="hint">${state.distinct&&all.length>1?'没有其他四人阵容，关闭筛选可看同队不同配置。':'当前条件仅有一套匹配记录。'}</p>`:
  activeRows.slice(start,start+pageSize).map((r,i)=>{
@@ -158,10 +173,10 @@ function alternatives(){
    return `<details class="altrow">
    <summary aria-label="第 ${i+start+1} 名，${r.members.map(nice).join('，')}，查看差异">
      <span class="rank">${String(i+start+1).padStart(2,'0')}</span>
-     <div class="minis">${r.members.map(m=>`<div class="mini">${icon(m.id)}<div><b>${names[m.id]}</b><span>${conf(m)}</span></div></div>`).join('')}</div>
+     <div class="minis">${r.members.map(m=>`<div class="mini">${icon(m.id)}<div><b>${shortName(m)}</b><span>${conf(m)}</span></div></div>`).join('')}</div>
      <div class="score"><b>${r.estimated?'≈':''}${fmt(r.dps)} <small>万/秒</small></b><span>${drop===0?'并列':drop<.01?'低于 0.01%':'−'+drop.toFixed(2)+'%'}</span></div>
      <span class="chev">⌄</span>
-   </summary><div class="diff">与首选相比，${deltas(r,top)}。${r.simulated?'按同一套词条规则本地复算。':r.estimated?'秒伤按换装前后的比例估算。':''}${r.axis?'木偶采用'+axis(r)+'。':''}</div>
+   </summary><div class="diff">与首选相比，${deltas(r,top)}。${r.method==='exact'?'本队武器已经逐组精算。':'快算已按全队伤害筛选下位武器。'}${r.axis?'木偶采用'+axis(r)+'。':''}</div>
    ${details(r,state,true)}</details>`;
  }).join('');
  $('pages').innerHTML=pages>1?`<button data-page="${page-1}" ${!page?'disabled':''}>上一页</button>
@@ -191,68 +206,132 @@ function display(preserve=false){
  const expanded=$('best').querySelector('details')?.open;
  const change=top?changes(top,state):null;
  const next=top&&g-result.spent===1?change.added.map(p=>p.replace(/\s\+1$/,'')).join('、'):'';
- $('best').innerHTML=top?resultTitle(top,g,rows.length)+lineup(top)+
+ $('best').innerHTML=top?resultTitle(top,g,result.examined||rows.length)+lineup(top)+
    (next?`<div class="upgrade">第 ${g} 金建议　<b>${next}</b></div>`:'')+
    (top.gold<g?`<div class="sunk">上场配置 ${top.gold} 金，另有 ${g-top.gold} 金已投入未使用${change.stored.length===1?'（'+change.stored[0].replace(/ \d+ 金$/,'')+'）':''}</div>`:'')+
    details(top,state,expanded):unmatched();
  $('announce').textContent=top?`${g} 金，${top.members.map(nice).join('，')}，全队秒伤 ${fmt(top.dps)} 万`:(result.error||'缺少同金数记录');
  alternatives();
 }
+function showWeapons(){
+ const main=['米提亚 · 站场','冰神 · 站场','奥黛塔','达妮卡','木偶','瓦列里','砂糖','阿罗夏'];
+ $('gearScope').textContent='按站场与后台分开选择。下位武器按已有、每队每种一把计算。'+(state.excludeFiveWeapons?'已排除五星下位武器。':'旧五星按精 1 参与。');
+ $('gearList').innerHTML=['0','0s','1','1s','2','3','4','5','6','7','11'].map(k=>{
+   const id=parseInt(k);
+   if(id===11&&state.excludeFiveRoles)return '';
+   const title=k.endsWith('s')?names[id]+' · 后台':main[id]||names[id];
+   const list=equip.pools[k].filter(w=>!state.excludeFiveWeapons||equip.items[w][1]<5);
+   return `<div class="catalog-line"><b>${title}</b><div>${list.map(w=>{
+      const [name,star,r]=equip.items[w];
+      return `<span class="weapon-tag star${star}">${name} 精${r}</span>`
+   }).join('')}</div></div>`;
+ }).join('');
+ $('gearDialog').showModal();
+}
+$('openGear').onclick=showWeapons;
+const meter=$('recalc');
+function status(text,actions=[]){
+ meter.hidden=false;meter.replaceChildren();
+ const detail=document.createElement('span');detail.textContent=text;meter.append(detail);
+ for(const [label,fn] of actions){
+  const btn=document.createElement('button');btn.className='text clear';btn.textContent=label;btn.onclick=fn;meter.append(btn);
+ }
+}
+let current=null,stopDialog=null;
+function stopCheck(){
+ if(stopDialog)stopDialog();stopDialog=null;
+}
+$('checkDialog').onclose=stopCheck;
+function verify(row){
+ if(!Supplement.available||!row?.plan)return;
+ const dialog=$('checkDialog'),body=$('checkContent');
+ const n=equip.combinations(row.plan,state.excludeFiveWeapons).ids.length;
+ const header=`<p>${row.members.map(nice).join('、')}</p>`;
+ body.innerHTML=header+`<p>逐组比较替代武器，角色配置和专武不变。</p><progress max="${n}" value="0"></progress><p id="progress" role="status">启动中…</p>`;
+ dialog.showModal();
+ let best;
+ const jobs=Supplement.enumerate(equip,[row.plan],state.excludeFiveWeapons,winner=>{best=winner});
+ stopDialog=Supplement.start(jobs,{
+  onProgress:k=>{body.querySelector('progress').value=k;$('progress').textContent=`已算 ${k} / ${n} 组，关闭窗口可停止。`},
+  onComplete:()=>{
+   stopDialog=null;
+   body.innerHTML=header+`<div class="confirmDps">本队最高 <b>${fmt(best.dps)} 万 / 秒</b></div>
+   <p>已比较 ${countFmt(n)} 组武器${best.axis?'，采用'+axis(best):''}。此结果只比较本队，未改动其他配置的快算排名。</p>`+
+   best.members.map(m=>`<div class="gear-result">${icon(m.id)}<b>${nice(m)}</b><span>${m.weapon}</span></div>`).join('');
+  },
+  onError:()=>{stopDialog=null;body.textContent='精算未完成，原来的快算结果未改动。'}
+ });
+}
+document.addEventListener('click',e=>{
+ const el=e.target.closest('[data-verify]');if(!el)return;
+ const row=[...result.results,...result.different].find(r=>r.plan?.join('/')===el.dataset.verify);
+ verify(row);
+});
+function whole(task){
+ const {base,q,no5}=task;
+ const total=result.combos;
+ const old=result;
+ const collector=Ranking.collect(base,state,q.count);
+ const jobs=Supplement.enumerate(equip,q.plans(),no5,collector.add);
+ let count=0;
+ const frame=()=>status(`全档精算　${countFmt(count)} / ${countFmt(total)} 组武器`,[['停止',()=>{
+   halt?.();halt=null;complete(task,old);
+ }]]);
+ frame();
+ halt=Supplement.start(jobs,{
+   onProgress:n=>{count=n;frame()},
+   onComplete:()=>{halt=null;const done=collector.finish();done.results[0].rankedExact=true;complete(task,done,true)},
+   onError:()=>{halt=null;status('精算中断，快算结果已保留。',[['重试',()=>whole(task)]])}
+ });
+}
+function complete(task,done,exact=false){
+ result=done;display(document.activeElement===$('gold'));
+ const n=countFmt(result.combos);
+ const text=`${exact?'全档精算':'全档快算'} · ${countFmt(result.examined)} 套配置，${result.different.length} 支队伍，${n} 组武器`;
+ const actions=[];
+ if(!exact&&Supplement.available){
+  if(result.results[0].method!=='exact')actions.push(['精算首选',()=>verify(result.results[0])]);
+  actions.push(['全档精算',()=>{
+    if(result.combos>1500){
+     status(`将逐一模拟 ${n} 组武器，可能耗时很长。可先锁定配置或只精算一队。`,[['开始精算',()=>whole(task)],['返回',()=>complete(task,result)]]);
+    }else whole(task);
+  }]);
+ }
+ status(text,actions);
+}
 function render(preserve=false){
  const fingerprint=JSON.stringify({...state,distinct:false});
- if(fingerprint===lastKey&&halt){inputs(preserve);return}
+ if(fingerprint===lastKey&&result){inputs(preserve);return}
  if(halt)halt();halt=null;
+ if($('checkDialog').open){stopCheck();$('checkDialog').close()}
  lastKey=fingerprint;
- const base=solve(data,state);
- result=base;save();
- const query=Supplement.prepare(state,base);
- const bar=$('recalc');
- bar.hidden=true;bar.innerHTML='';
- function status(text,action,handler){
-   bar.hidden=false;bar.innerHTML=`<span>${text}</span>${action?'<button class="text clear">'+action+'</button>':''}`;
-   if(action)bar.querySelector('button').onclick=handler;
+ const task=Ranking.prepare(CATALOG,equip,data,state);
+ current=task;
+ const {base,q}=task;
+ result=base;save();meter.hidden=true;
+ if(base.error||!q.count){
+   result={...base,results:[],different:[]};display(preserve);return;
  }
- function apply(rows){
-   halt=null;
-   const done=solve(rows,state);
-   if(done.results.length!==query.count){failed();return}
-   result={...base,results:done.results,different:done.different};
-   display(preserve);
-   status(`本地复算 · ${query.count} 套配置，${done.different.length} 支队伍`,'计算口径',()=>$('guide').showModal());
+ const run=Ranking.sweep(task,equip,state),large=q.count>6000;
+ if(!large){
+   run.step(q.count);complete(task,run.finish());return;
  }
- function message(title,description){
-   $('best').innerHTML=`${glow()}<div class="empty"><h2>${title}</h2><p>${description}</p></div>`;
-   $('compare').hidden=true;$('quick').textContent=title+' ↓';$('announce').textContent=title;
- }
- function failed(){
-   halt=null;
-   const txt='尚未完成复算，未放宽任何条件。';
-   if(!base.results.length)message('复算未完成',txt);
-   status('本地复算失败，请使用新版 Edge 或 Chrome。','重试',launch);
- }
- function launch(){
-   const running=()=>status(`正在复算 <b id="progress">0</b> / ${query.count} 套`,'停止',()=>{
-     if(halt)halt();halt=null;
-     if(!base.results.length)message('已停止复算','预算和角色配置均已保留。');
-     status('尚未完成全部方案的比较。','继续复算',launch);
-   });
-   if(!base.results.length)message('正在复算','已找到满足条件的配队，正在按同一口径计算秒伤。');
-   running();
-   halt=Supplement.start(query,{
-     onProgress:n=>{$('progress').textContent=n},
-     onComplete:apply,onError:failed
-   });
- }
- if(query?.ready){apply(query.ready);return}
+ const first=task.seed();
+ result=solve(first,state);
  display(preserve);
- if(!query)return;
- if(!Supplement.available){
-   if(!base.results.length)message('缺少离线计算模块',`有 ${query.count} 个合法配置。请用完整的本地版本和新版浏览器打开。`);
-   return;
+ if(!first.length){
+   $('best').innerHTML=glow()+'<div class="empty"><h2>正在比较配装</h2><p>先核对角色和预算，再选全队秒伤最高的武器组合。</p></div>';
  }
- if(!base.results.length)launch();
- else if((base.spent||state.pool!=='all'||Object.keys(state.pools).length||state.lead>=0||state.only5||state.units.some(u=>u.rule!=='owned'))&&query.count>base.results.length){
-   status(`预录表有 ${base.results.length} 套，符合条件的配置共 ${query.count.toLocaleString('zh-CN')} 套。${query.count>1000?'复算耗时较长，可先增加限制。':''}`,'全部复算',launch);
+ let timer,n=0;
+ const show=()=>status(`正在快算 ${countFmt(n)} / ${countFmt(q.count)} 套，当前为初筛结果`);
+ function tick(){
+   if(current!==task)return;
+   const start=performance.now();
+   do {n=run.step(400)}while(n<q.count&&performance.now()-start<24);
+   if(n>=q.count){halt=null;complete(task,run.finish());return}
+   show();timer=setTimeout(tick,2);
  }
+ show();timer=setTimeout(tick,70);
+ halt=()=>{clearTimeout(timer)};
 }
 render();

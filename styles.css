@@ -171,3 +171,44 @@ dialog::backdrop{background:#12133180;backdrop-filter:blur(4px)}dialog h2{font-s
 .itinerary strong{font-weight:550}
 @media(max-width:600px){.pool-tools{gap:10px}.pool-tools .clear{font-size:12px}#slots:not([hidden]){gap:6px;margin-top:10px;max-height:116px}.itinerary{font-size:12px}.itinerary li{grid-template-columns:57px 54px 1fr}}
 @media(min-width:1000px) and (max-height:980px){#settings{position:static}}
+
+.u11{--a:#ffe7ef;--b:#dda5c6}
+.subs{margin-top:14px;border-top:1px solid var(--line);padding:14px 0 0}
+.subs h3{font-size:15px}
+#yaeRow{min-height:54px}
+#yaeRow.inactive .person,#yaeRow.inactive .free{opacity:.5}
+.free{color:#12766e;font-weight:600;text-align:center;font-size:13px}
+.subFilter{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:9px;margin:5px 0}
+.subFilter .check{font-size:13px;gap:6px}
+#subNote{line-height:1.55;margin-top:8px}
+#recalc{gap:8px 13px}#recalc>span{margin-right:auto}
+#recalc>button{white-space:nowrap;flex-shrink:0}
+#checkDialog progress{height:10px;width:100%;margin-top:18px;accent-color:var(--accent)}
+#checkDialog p,#gearScope{margin:12px 0}
+.confirmDps{font-size:15px;color:var(--muted)}
+.confirmDps b{font-size:21px;color:var(--accent);margin-left:10px}
+.gear-result{display:grid;grid-template-columns:36px 1fr 1.35fr;align-items:center;gap:10px;border-top:1px solid var(--line);padding:10px 0;font-size:13px}
+.gear-result img{width:34px;height:34px}
+.gear-result span{text-align:right}
+.catalog-line{display:grid;grid-template-columns:102px 1fr;align-items:start;gap:12px;padding:11px 0;border-top:1px solid var(--line);font-size:13px}
+.catalog-line>b{padding-top:4px}.catalog-line>div{display:flex;flex-wrap:wrap;gap:5px}
+.weapon-tag{color:#584399;background:#f1edfc;padding:3px 7px;border-radius:6px;font-size:12px}
+.weapon-tag.star5{background:#fcf1db;color:#926128}
+.weapon-tag.star3{background:#eaf3fd;color:#3a6386}
+.verify{display:block;text-align:left;color:var(--accent);margin-top:10px;font-size:13px;font-weight:600}
+#best .verify{color:#ffe3a5}
+.gear{padding-inline:4px;overflow-wrap:anywhere}
+.card .info{flex-wrap:wrap}
+#settings{position:static}
+@media(max-width:600px){
+ .subFilter .check{font-size:12px;gap:4px}
+ .catalog-line{grid-template-columns:1fr;gap:4px}
+ .subs h3{font-size:14px}
+ .gear-result{font-size:12px;gap:5px}
+ .equipment{grid-template-columns:1.05fr 1.2fr 1.15fr 30px}
+ .subFilter .check input{width:14px;height:14px}
+ .subFilter{gap:8px}
+ .verify{font-size:12px}
+ .card .info b{white-space:nowrap}
+ .estimate{max-width:106px}
+}

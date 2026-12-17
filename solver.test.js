@@ -113,7 +113,7 @@ test('Fifth character optionally locked alongside four forced units',()=>{
  assert.equal(result.spent,14);
  assert.deepEqual(changes(result.results[0],s).added,[]);
 });
-test('R5 for all matching four-star loadouts, on and off field',()=>{
+test('Historical pre-selection data keeps its original reference loadouts before re-optimization',()=>{
  let bow=0,off=0,main=0,signature=0;
  for(const r of data)for(const m of r.members){
   if(m.id===1&&r.lead!==1){assert.equal(m.weapon,'柔风游弦 精5');bow++}

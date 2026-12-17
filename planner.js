@@ -1,9 +1,10 @@
 'use strict';
 // Use an independent team catalogue to enumerate exact investments before looking at DPS.
 const Planner = (() => {
-  const limits=(typeof module!=='undefined'&&module.exports?require('./solver'):Solver).limits;
-  function choices(slot,u,room,q) {
+  const {limits,isFive,yaeId}=typeof module!=='undefined'&&module.exports?require('./solver'):Solver;
+  function choices(slot,u,room,q,s) {
     const [id,,,,,sig]=slot;
+    if(id===yaeId)return s.excludeFiveRoles?[]:[[(s.yae??1)*10,0,0]];
     if(id>=5)return [[60,0,0]];
     if(u.rule==='out')return [];
     if(u.rule==='bench'||u.rule==='fixed') {
@@ -25,13 +26,13 @@ const Planner = (() => {
   function planQuery(templates,s) {
     const spent=s.units.reduce((a,u)=>a+u.c+1+u.r,0);
     const room=s.budget-spent, pool=[];
-    if(room<0 || s.budget<2)return {count:0,plans:function*(){}};
+    if(room<0 || s.budget<1)return {count:0,plans:function*(){}};
     const q=limits(s,spent),maxW=room-q.character;
     const forced=s.units.map((u,i)=>['must','fixed'].includes(u.rule)?i:-1).filter(i=>i>=0);
     for(let ti=0;ti<templates.teams.length;ti++){
       const {slots}=templates.teams[ti], ids=slots.map(slot=>slot[0]);
-      if(s.lead!==-1&&ids[0]!==s.lead||s.only5&&ids.some(id=>id>=5)||forced.some(id=>!ids.includes(id)))continue;
-      const sets=slots.map(slot=>choices(slot,s.units[slot[0]],room,q));
+      if(s.requireYae&&!s.excludeFiveRoles&&!ids.includes(yaeId)||s.lead!==-1&&ids[0]!==s.lead||s.only5&&ids.some(id=>!isFive(id))||forced.some(id=>!ids.includes(id)))continue;
+      const sets=slots.map(slot=>choices(slot,s.units[slot[0]],room,q,s));
       if(sets.some(o=>!o.length))continue;
       // Count by both remaining cost and weapon copies. An unrestricted slot
       // is a choice of pool, not a second occurrence of the same loadout.
@@ -66,12 +67,13 @@ const Planner = (() => {
     return {count:pool.reduce((n,a)=>n+a.count,0),plans};
   }
   function enumerate(templates,s){return [...planQuery(templates,s).plans()];}
-  function job(templates,plan){
+  function job(templates,plan,loadout=null,items=null){
     const [ti,...codes]=plan;
     const t=templates.teams[ti];
     const slots=t.slots.map((slot,i)=>{
       const [,name,base,,ref,sig,set]=slot,v=codes[i],r=v%10;
-      return [name,Math.floor(v/10),r?sig:base,r||ref,set];
+      const wid=loadout?.[i]||base;
+      return [name,Math.floor(v/10),r?sig:wid,r||(items?.[wid]?.[2]||ref),set];
     });
     return {idx:plan.join('/'),lead:[0,1,4].indexOf(t.slots[0][0]),tid:t.tid,slots};
   }

@@ -24,7 +24,13 @@
 <div class="legend fields"><span>角色</span><span>命座</span><span>专武</span><span>条件</span></div>
 <div id="units"></div>
 <p class="hint">「已有」允许加抽。「锁定上场」和「锁定可替补」均固定配置，替补时已投入的金不会退回。</p>
-<div class="gear-note">米提亚四星用精 5 凝雪沉心，后台冰神用精 5 柔风游弦。</div>
+<div class="subs">
+<div class="line"><h3>替补与下位武器</h3><button type="button" class="text clear" id="openGear">候选清单 ↗</button></div>
+<div class="fields char" id="yaeRow"><span class="person" id="yaeName"></span><select id="yae" aria-label="八重神子命座"></select><span class="free">0 金</span><select id="yaeRule" aria-label="八重神子条件"><option value="auto">可选</option><option value="must">必上</option></select></div>
+<div class="subFilter">
+<label class="check"><input type="checkbox" id="noWeapon">排除五星下位武器</label>
+<label class="check"><input type="checkbox" id="noRole">排除五星下位角色</label>
+</div><p class="hint" id="subNote"></p></div>
 <div class="filters line"><label>主 C <select id="lead"><option value="-1">不限</option><option value="0">米提亚</option><option value="1">冰神</option><option value="4">木偶</option></select></label><label class="check"><input id="only" type="checkbox">仅五星角色</label></div>
 </div>
 </aside>
@@ -38,4 +44,13 @@
 </div>
 </div>
 <div id="announce" role="status" class="sr"></div>
-<div class="fine">同金数按全队秒伤排序，四星按满命计算。≈ 代表换装估算或本地复算，接近的名次可能互换。<button class="text clear" data-help>数据与假设</button></div>
+<div class="fine">同金数按全队秒伤排序。快算是估计值，接近的名次可能互换。展开配装可逐组精算武器。<button class="text clear" data-help>数据与假设</button></div>
+
+<dialog id="gearDialog" aria-labelledby="gearTitle">
+<div class="line"><h2 id="gearTitle">下位武器候选</h2><button class="x" onclick="this.closest('dialog').close()" aria-label="关闭候选清单">×</button></div>
+<p id="gearScope"></p><div id="gearList"></div>
+</dialog>
+<dialog id="checkDialog" aria-labelledby="verifyTitle">
+<div class="line"><h2 id="verifyTitle">武器组合精算</h2><button class="x" onclick="this.closest('dialog').close()" aria-label="退出精算">×</button></div>
+<div id="checkContent"></div>
+</dialog>

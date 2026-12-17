@@ -5,7 +5,7 @@ const S=require('./solver.js'), P=require('./planner.js');
 const m=require('./templates.json');
 const runs=new Map(require('./simulations.json').map(([k,d,a])=>[k,[d,a]]));
 function setup(budget) {
- const s=S.initial(budget);
+ const s=S.initial(budget);s.excludeFiveRoles=true;
  s.units=[2,0,0,0,2].map((c,i)=>({c,r:i===4?1:0,rule:i===0||i===4?'must':'owned'}));
  return s;
 }
@@ -45,7 +45,7 @@ test('All warmed plans have matching template IDs and scores for both account fi
    keys.push(...P.enumerate(m,s).map(p=>p.join('/')));
  }
  for(const [g,n,dps] of [[11,38,613901],[12,207,695337],[13,695,784165]]){
-   const s=S.initial(g);s.units=[2,2,0,0,2].map(c=>({c,r:0,rule:'owned'}));
+   const s=S.initial(g);s.excludeFiveRoles=true;s.units=[2,2,0,0,2].map(c=>({c,r:0,rule:'owned'}));
    const found=run(s);
    assert.equal(found.results.length,n);assert.equal(found.results[0].dps,dps);
    keys.push(...P.enumerate(m,s).map(p=>p.join('/')));

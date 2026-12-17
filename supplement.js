@@ -20,83 +20,71 @@ function sandboxBoot(){
 }
 
 const Supplement=(()=>{
- const warm=new Map(PRECALC.map(([key,dps,axis])=>[key,[dps,axis]]));
  const available=!!$('local-lib').textContent&&typeof DecompressionStream!=='undefined';
- const fromScore=(plan,[value,flow])=>Planner.unpack(CATALOG,plan,value,flow,Solver.sigs);
- function prepare(input,base){
-   if(base.error||input.budget<2)return null;
-   const q=Planner.planQuery(CATALOG,input);
-   // An enlarged simulation cache should not replace already complete table rankings.
-   if(!q.count||q.count===base.results.length)return null;
-   if(q.count<=warm.size && q.count<=3000){
-     const ready=[];
-     for(const plan of q.plans()){
-       const record=warm.get(plan.join('/'));
-       if(!record)break;
-       ready.push(fromScore(plan,record));
+ const memo=new Map(CHECKED);
+ function start(jobs,{onProgress,onComplete,onError}){
+   let running=true,frame=null,pipe=null,timer,buffer=[],sent=0;
+   const iterator=jobs[Symbol.iterator]();
+   function stop(){
+     running=false; clearTimeout(timer);pipe?.port1.close();frame?.remove();
+   }
+   function fail(e){if(running){stop();console.warn('离线精算中断',e);onError()}}
+   const watchdog=()=>{clearTimeout(timer);timer=setTimeout(()=>fail('计算超时'),60000)};
+   function schedule(){
+     if(!running)return;
+     buffer=[];
+     let count=0;
+     while(buffer.length<6){
+       const {done,value}=iterator.next();
+       if(done)break;
+       if(!memo.has(value.job.idx)){buffer.push(value);continue}
+       value.accept(memo.get(value.job.idx));sent++;
+       if(++count>=1000)break;
      }
-     if(ready.length===q.count)q.ready=ready;
+     onProgress(sent);
+     if(!buffer.length){
+       if(count>=1000){setTimeout(schedule,0);return}
+       stop();onComplete();return;
+     }
+     watchdog();pipe.port1.postMessage({rows:buffer.map(v=>v.job),danica:CATALOG.danica});
    }
-   return q;
- }
- function start(query,{onProgress,onComplete,onError}){
-   let running=true,frame=null,channel=null,timer,debounce;
-   const iterator=query.plans(),completed=[];
-   function finish(){
-     running=false;
-     clearTimeout(timer);clearTimeout(debounce);
-     channel?.port1.close();frame?.remove();
-   }
-   function fail(error){
-     if(!running)return;
-     finish();console.warn('离线复算中断',error);onError();
-   }
-   function watchdog(){clearTimeout(timer);timer=setTimeout(()=>fail('计算超时'),45000)}
    function boot(){
-     if(!running)return;
-     const pipe=new MessageChannel();channel=pipe;
+     pipe=new MessageChannel();
      frame=document.createElement('iframe');frame.setAttribute('sandbox','allow-scripts');frame.hidden=true;
      frame.setAttribute('aria-hidden','true');
      frame.srcdoc=`<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; connect-src 'none'"><script>(${sandboxBoot.toString()})();<\/script>`;
-     let awaiting=[];
-     const schedule=()=>{
-       if(!running)return;
-       if(completed.length===query.count){
-         finish();onComplete(completed);return;
-       }
-       awaiting=[];
-       while(awaiting.length<6){
-         const next=iterator.next();
-         if(next.done)break;
-         const plan=next.value, key=plan.join('/');
-         if(warm.has(key))completed.push(fromScore(plan,warm.get(key)));
-         else awaiting.push(plan);
-       }
-       if(!awaiting.length){
-         if(completed.length!==query.count)return fail('未能完成阵容枚举');
-         finish();onComplete(completed);return;
-       }
-       watchdog();
-       pipe.port1.postMessage({rows:awaiting.map(p=>Planner.job(CATALOG,p)),danica:CATALOG.danica});
-     };
      pipe.port1.onmessage=({data})=>{
        if(!running)return;
        if(data?.error)return fail(data.error);
        if(data?.ready){schedule();return}
-       if(!Array.isArray(data?.records)||data.records.length!==awaiting.length)return fail('返回数据不完整');
-       for(let i=0;i<awaiting.length;i++){
-         const plan=awaiting[i],r=data.records[i];
-         if(!Array.isArray(r)||r[0]!==plan.join('/')||!Number.isSafeInteger(r[1])||r[1]<=0||!['','L','S'].includes(r[2]))return fail('计算结果无效');
-         if(warm.size<6000)warm.set(r[0],[r[1],r[2]]);
-         completed.push(fromScore(plan,[r[1],r[2]]));
+       if(!Array.isArray(data?.records)||data.records.length!==buffer.length)return fail('记录缺失');
+       for(let i=0;i<buffer.length;i++){
+         const r=data.records[i];
+         if(!Array.isArray(r)||r[0]!==buffer[i].job.idx||!Number.isSafeInteger(r[1])||r[1]<=0||!['','L','S'].includes(r[2]))return fail('数值异常');
+         const pair=[r[1],r[2]];
+         if(memo.size<40000)memo.set(r[0],pair);
+         buffer[i].accept(pair);sent++;
        }
-       onProgress(completed.length);schedule();
+       schedule();
      };
      frame.onload=()=>{if(running)frame.contentWindow.postMessage($('local-lib').textContent,'*',[pipe.port2])};
      watchdog();document.body.append(frame);
    }
-   debounce=setTimeout(boot,230);
-   return finish;
+   timer=setTimeout(boot,10);
+   return stop;
  }
- return {available,prepare,start};
+ // For every plan evaluate the full Cartesian product. No pruning based on the fast estimate.
+ function* enumerate(opt,plans,no5,record){
+   for(const plan of plans){
+     const ids=opt.combinations(plan,no5).ids;
+     let best=null,n=0;
+     for(const weapons of ids){
+       yield {job:opt.exactJob(plan,weapons),accept([dps,axis]){
+         if(!best||dps>best.dps)best=opt.equip(plan,weapons,dps,axis,'exact');
+         if(++n===ids.length)record(best,n);
+       }};
+     }
+   }
+ }
+ return {available,start,enumerate};
 })();
