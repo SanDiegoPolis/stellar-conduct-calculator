@@ -37,7 +37,7 @@ def build():
     for home in [False,True]:
         values={'TITLE':'星超导配队 | 项目介绍' if home else '星超导配队计算器',
                 'CALC':'' if home else 'current','HOME':'current' if home else '',
-                'MAIN':read('show.html' if home else 'calc.html'),'CSS':read('styles.css'),
+                'MAIN':read('show.html' if home else 'calc.html'),'CSS':read('styles.css') + (read('show.css') if home else ''),
                 'ENGINE':read('solver.js'),'IMAGES':script_data(images),
                 'DATA':script_data(demo if home else data),
                 'COMMON':read('common.js'),'APP':read('site.js' if home else 'app.js'),
