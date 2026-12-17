@@ -13,7 +13,7 @@ const Equipment=(()=>{
  const dominates=(x,y)=>x[0]>=y[0]&&x[1]>=y[1]&&x[2]>=y[2]&&x[3]>=y[3]&&x[4]>=y[4];
  const dot=(x,y)=>x[0]*y[0]+x[1]*y[1]+x[2]*y[2]+x[3]*y[3]+x[4]*y[4];
  const orderKey=ids=>ids.join('-');
- function create(catalog,gear,samples,baseline,checked=[]){
+ function create(catalog,gear,samples,baseline,checked=[],accuracy=null){
    const audited=new Map(),verified=new Map();
    for(const [k,val] of checked){const [plan,gear]=k.split("@");if(!audited.has(plan))audited.set(plan,new Map());audited.get(plan).set(gear,val)}
    const indexByTeam=new Map(catalog.teams.map((t,i)=>[orderKey(t.slots.map(s=>s[0])),i]));
@@ -148,6 +148,19 @@ const Equipment=(()=>{
      }
      return row;
    }
+   function resultKey(p,ids){
+     const raw=p.join('/')+'@'+ids.join('/');
+     if(!changed(ids))return raw;
+     return raw+'~'+ids.map((w,i)=>w?activeItems[w][2]:p[i+1]%10).join('/');
+   }
+   function scope(p,exclude){
+     return p.join('/')+':'+Number(exclude)+':'+stamp;
+   }
+   function rememberWinner(row,exclude){
+     if(!accuracy)return;
+     accuracy.keep(scope(row.plan,exclude),row);
+     accuracy.remember(resultKey(row.plan,row.gear),row.dps,row.axis);
+   }
    function checkedBest(p,exclude){
      const key=p.join('/'),hits=audited.get(key);
      if(!hits)return null;
@@ -163,6 +176,9 @@ const Equipment=(()=>{
    }
    function best(p,exclude,prior=null){
      if(!combinations(p,exclude).ids.length)return null;
+     const frozen=accuracy?.winner(scope(p,exclude));
+     if(frozen&&combinations(p,exclude).ids.some(a=>a.every((w,i)=>w===frozen[2][i])))
+       return equip(p,frozen[2],frozen[0],frozen[1],'exact');
      const full=checkedBest(p,exclude);
      if(full)return full;
      const {v,axis}=contribution(p,prior);
@@ -173,7 +189,16 @@ const Equipment=(()=>{
        if(score>d){d=score;ids=x.ids}
      }
      if(!(d>0&&Number.isFinite(d)))throw new Error('无效伤害');
-     return equip(p,ids,d,axis);
+     if(accuracy){
+       const k=resultKey(p,ids);
+       const direct=accuracy.read(k)||(!changed(ids)&&audited.get(p.join('/'))?.get(ids.join('/')));
+       if(direct){
+         const row=equip(p,ids,direct[0],direct[1],choices.length===1&&combinations(p,exclude).ids.length===1?'exact':'checked');
+         row.estimate=Math.round(accuracy.estimate(k,p,d));
+         return row;
+       }
+     }
+     return equip(p,ids,accuracy?accuracy.adjust(p,d):d,axis);
    }
    function roster(yae){
      return externals[yae].map(p=>{
@@ -183,11 +208,10 @@ const Equipment=(()=>{
    }
    function exactJob(p,ids){
      const job=planner.job(catalog,p,ids,activeItems);
-     job.idx=p.join('/')+'@'+ids.join('/');
-     if(changed(ids))job.idx+='~'+job.slots.map(s=>s[3]).join('/');
+     job.idx=resultKey(p,ids);
      return job;
    }
-   return {configure,customLimits,maskFits,best,checkedBest,equip,idOf,combinations,front,roster,exactJob,contribution,items,pools};
+   return {resultKey,rememberWinner,configure,customLimits,maskFits,best,checkedBest,equip,idOf,combinations,front,roster,exactJob,contribution,items,pools};
  }
  return {create,rolePool};
 })();

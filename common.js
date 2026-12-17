@@ -29,12 +29,12 @@ function details(row,state,open=false) {
  <div class="inner">${row.members.map(m=>`<div class="equipment"><b>${nice(m)}</b><span>${m.weapon}</span><span>${m.set}</span><b>${unitCost(m)} 金</b></div>`).join('')}
  <div class="extra"><b>需要补抽</b>　${added.join('、')||'当前配置已满足'}</div>
  ${remaining?`<div class="extra"><b>新增投入</b>　角色池 ${remaining-used} 金　武器池 ${used} 金</div>`:''}
- ${row.plan&&row.method==='fast'?'<button type="button" class="verify" data-verify="'+row.plan.join('/')+'">精算本队武器</button>':''}
+ ${row.plan&&row.method!=='exact'?'<button type="button" class="verify" data-verify="'+row.plan.join('/')+'">精算本队武器</button>':''}
  ${stored.length?`<div class="extra"><b>已计入</b>　${stored.join('、')}</div>`:''}</div></details>`;
 }
 function resultTitle(row,budget,count){
- return `${glow()}<div class="line winner"><h2>${titleIcon} ${row.rankedExact?'全档精算推荐':'快算推荐'}</h2><span>${budget} 金　 /　 ${count} 套可选</span></div>
- <div class="metric"><div><span class="num">${fmt(row.dps)}</span> <b>万 / 秒</b></div><div class="estimate">全队秒伤${row.method==='exact'?' · 本队已精算':' · 估算'}${axis(row)?' · '+axis(row):''}</div></div>`;
+ return `${glow()}<div class="line winner"><h2>${titleIcon} ${row.rankedExact?'全档精算推荐':row.rankedChecked?'校对后推荐':'快算推荐'}</h2><span>${budget} 金　 /　 ${count} 套可选</span></div>
+ <div class="metric"><div><span class="num">${fmt(row.dps)}</span> <b>万 / 秒</b></div><div class="estimate">全队秒伤${row.method==='exact'?' · 本队已精算':row.method==='checked'?' · 配装已校对':' · 估算'}${axis(row)?' · '+axis(row):''}</div></div>`;
 }
 document.querySelectorAll('[data-help]').forEach(btn=>btn.onclick=()=>$('guide').showModal());
 $('guide').addEventListener('click',e=>{if(e.target===$('guide')){

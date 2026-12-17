@@ -1,0 +1,67 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const {pathToFileURL}=require('node:url');
+const base=pathToFileURL(path.resolve(process.argv[2]||'dist')+path.sep).href;
+const tmp=process.env.SCREEN_DIR;
+(async()=>{
+const browser=await chromium.launch({channel:'msedge',headless:true,args:['--disable-background-networking','--disable-sync','--no-first-run']});
+try {
+const page=await browser.newPage({viewport:{width:1440,height:920}});
+const err=[];page.on('pageerror', e=>{err.push(e.message);console.log(e.message)});
+page.on('console',msg=>{if(['error','warning'].includes(msg.type()))console.log(msg.text().slice(0,140))});
+await page.route('http**/*',route=>route.abort());
+const L=id=>page.locator('#'+id);
+const txt=async sel=>(await page.locator(sel).first().textContent()).trim();
+const shot=async name=>tmp&&page.screenshot({path:tmp+name+'.png',fullPage:true});
+page.setDefaultTimeout(12000);
+const Ls=async(id,n)=>L(id).selectOption(String(n));
+const gold=async n=>{await L('gold').fill(String(n));await L('gold').press('Enter')};
+const choose=async (i,c,r,rule)=>{await Ls('c'+i,c);await Ls('r'+i,r);await Ls('rule'+i,rule)};
+await page.goto(base+'calculator.html');
+const settle=async()=>page.waitForFunction(()=>document.querySelector('#recalc').innerText.includes('全档快算 ·'),null,{timeout:45000});
+const score=()=>txt('#best .num');
+await gold(11);
+await L('yaeOff').click();await L('noWeapon').check();
+await choose(0,2,1,'fixed');await choose(1,2,0,'fixed');await choose(2,0,1,'fixed');await choose(3,0,1,'fixed');
+await choose(4,-1,0,'out');await Ls('lead',0);
+await L('openGear').click();await Ls('owner','1s');
+const ref=page.locator('[data-w="15437"] [data-action="ref"]');
+await ref.selectOption('3');await L('gearApply').click();await settle();
+const before=await score();console.log('single fixed',before,await L('recalc').innerText());
+await page.getByText('校对本档',{exact:true}).click();
+await page.waitForFunction(()=>document.querySelector('#recalc').innerText.includes('全档校对 ·'),null,{timeout:45000});
+const same=await score();assert.match(await txt('#best .estimate'),/已校对/);
+await page.getByText('精算首选',{exact:true}).click();
+await page.locator('.audit-readout').waitFor({timeout:30000});
+assert.equal(await txt('.audit-readout b'),before+' 万/秒');
+const verdict=await txt('.confirmDps b');const maximum=verdict.split(' ')[0];
+assert.ok(Number(maximum)>=Number(same));
+assert.equal(await txt('.audit-readout b:nth-of-type(2)'),same+' 万/秒');
+await page.screenshot({path:tmp+'checkDiff.png'});
+await page.keyboard.press('Escape');
+await page.waitForFunction(()=>document.querySelector('#best .estimate').innerText.includes('本队已精算'));
+assert.equal(await score(),maximum);
+await page.reload();await settle();assert.equal(await score(),maximum);
+assert.match(await txt('#best .estimate'),/本队已精算/);
+await L('openGear').click();await Ls('owner','1s');await ref.selectOption('2');await L('gearApply').click();
+await settle();assert.ok(!(await txt('#best .estimate')).includes('本队已精算'));
+await page.getByText('校对本档',{exact:true}).click();
+await page.waitForFunction(()=>document.querySelector('#recalc').innerText.includes('全档校对 ·'));
+const edited=await score();
+assert.notEqual(edited,same);
+await page.reload();await settle();assert.equal(await score(),edited);
+console.log({before,same,maximum,edited});
+await L('reset').click();await gold(4);await L('only').check();await L('yaeOff').click();
+for(let i=0;i<4;i++)await choose(i,0,0,'fixed');
+await L('noWeapon').check();
+await L('openGear').click();await Ls('owner','1s');await ref.selectOption('4');await L('gearApply').click();await settle();
+await L('distinct').check();await L('byLead').check();
+assert.match(await txt('#count'),/1 套/);
+await page.getByText('校对本档',{exact:true}).click();await page.waitForFunction(()=>document.querySelector('#recalc').innerText.includes('全档校对 ·'));
+assert.match(await txt('#count'),/1 套/);
+assert.match(await txt('.diff'),/已按本组武器复算|本队武器/);
+await page.setViewportSize({width:390,height:844});await shot('auditMobile');
+assert.deepEqual(err,[]);console.log('browser OK')
+}finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

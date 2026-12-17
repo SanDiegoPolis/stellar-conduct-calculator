@@ -1,8 +1,8 @@
 'use strict';
 const fs=require('node:fs');
 const T=require('./templates.json'),S=require('./solver'),E=require('./equipment'),R=require('./ranking');
-const optimizer=E.create(T,require('./gear.json'),require('./measurements.json'),
- require('./simulations.json').concat(require('./yae.json'),require('./anchors.json')),require('./verified.json'));
+const optimizer=E.create(T,require('./gear.json'),require('./measurements.json').concat(require('./refines.json')),
+ require('./simulations.json').concat(require('./yae.json'),require('./anchors.json')),require('./verified.json'),require('./accuracy').create(require('./calibration.json'),null,'demo',require('./extended.json')));
 const stock=S.decode(require('./data.json'));
 const out={count:{},rows:[]};
 for(const n of [5,9,14,21,35]){

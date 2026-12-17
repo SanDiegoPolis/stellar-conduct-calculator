@@ -22,6 +22,7 @@ function sandboxBoot(){
 const Supplement=(()=>{
  const available=!!$('local-lib').textContent&&typeof DecompressionStream!=='undefined';
  const memo=new Map(CHECKED);
+ const cache=k=>accuracy.read(k)||memo.get(k);
  function start(jobs,{onProgress,onComplete,onError}){
    let running=true,frame=null,pipe=null,timer,buffer=[],sent=0;
    const iterator=jobs[Symbol.iterator]();
@@ -37,8 +38,9 @@ const Supplement=(()=>{
      while(buffer.length<6){
        const {done,value}=iterator.next();
        if(done)break;
-       if(!memo.has(value.job.idx)){buffer.push(value);continue}
-       value.accept(memo.get(value.job.idx));sent++;
+       const hit=cache(value.job.idx);
+       if(!hit){buffer.push(value);continue}
+       value.accept(hit);sent++;
        if(++count>=1000)break;
      }
      onProgress(sent);
@@ -62,7 +64,8 @@ const Supplement=(()=>{
          const r=data.records[i];
          if(!Array.isArray(r)||r[0]!==buffer[i].job.idx||!Number.isSafeInteger(r[1])||r[1]<=0||!['','L','S'].includes(r[2]))return fail('数值异常');
          const pair=[r[1],r[2]];
-         if(memo.size<40000)memo.set(r[0],pair);
+         if(memo.size>=40000)memo.delete(memo.keys().next().value);
+         memo.set(r[0],pair);
          buffer[i].accept(pair);sent++;
        }
        schedule();
@@ -74,17 +77,34 @@ const Supplement=(()=>{
    return stop;
  }
  // For every plan evaluate the full Cartesian product. No pruning based on the fast estimate.
- function* enumerate(opt,plans,no5,record){
+ function* enumerate(opt,plans,no5,record,inspect=null){
    for(const plan of plans){
      const ids=opt.combinations(plan,no5).ids;
-     let best=null,n=0;
-     for(const weapons of ids){
+     let best=null,n=0,first=Infinity;
+     for(const [ordinal,weapons] of ids.entries()){
        yield {job:opt.exactJob(plan,weapons),accept([dps,axis]){
-         if(!best||dps>best.dps)best=opt.equip(plan,weapons,dps,axis,'exact');
+         if(inspect)inspect(weapons,dps,axis);
+         if(!best||dps>best.dps||(dps===best.dps&&ordinal<first)){
+           best=opt.equip(plan,weapons,dps,axis,'exact');first=ordinal;
+         }
          if(++n===ids.length)record(best,n);
        }};
      }
    }
  }
- return {available,start,enumerate};
+ // Replay just the current recommended loadout of every configuration.
+ function* checkAll(opt,task,record){
+   for(const plan of task.q.plans()){
+     const row=task.score(plan);
+     const count=opt.combinations(plan,task.no5).ids.length;
+     if(row.method!=='fast'){record(row,count);continue}
+     const job=opt.exactJob(plan,row.gear);
+     yield {job,accept([dps,axis]){
+       accuracy.remember(job.idx,dps,axis);
+       const checked=opt.equip(plan,row.gear,dps,axis,count===1?'exact':'checked');
+       checked.estimate=row.dps;record(checked,count);
+     }};
+   }
+ }
+ return {available,start,enumerate,checkAll};
 })();

@@ -87,7 +87,7 @@ for(const width of [320,360,390,610,856,1024,1440]){
 }
 await L('yaeGear').click();await L('gearDefault').click();await L('gearApply').click();assert.match(await txt('#yaeGear'),/自动择优/);
 await gold(11);await split(0,0);assert.ok(await L('characterGold').isDisabled());await gold(13);await split(1,1);
-await L('reset').click();await settle();assert.equal(await score(),'127.26');
+await L('reset').click();await settle();assert.equal(await score(),'127.18');
 await gold(9);
 await choose(0,2,1,'fixed');await choose(1,2,0,'fixed');await choose(2,0,1,'fixed');
 await Ls('lead',0);await L('only').check();

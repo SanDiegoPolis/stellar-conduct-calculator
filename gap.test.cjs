@@ -21,14 +21,14 @@ const choose=async (i,c,r,rule)=>{await Ls('c'+i,c);await Ls('r'+i,r);await Ls('
 await page.goto(base+'calculator.html');
 await L('yaeOff').click();await gold(11);await choose(0,2,0,'must');for(let i=1;i<=3;i++)await choose(i,0,0,'owned');await choose(4,2,1,'must');
 const expect=async x=>assert.equal(await txt('#best .num'),x);
-await expect('53.90');assert.match(await txt('#recalc'),/110 套/);assert.match(await txt('#best .upgrade'),/奥黛塔1命/);
-assert.match(await txt('.score'),/53.62/);
+await expect('54.14');assert.match(await txt('#recalc'),/110 套/);assert.match(await txt('#best .upgrade'),/奥黛塔1命/);
+assert.match(await txt('.score'),/53.77/);
 await shot('eleven');await L('best').locator('summary').click();await page.locator('.altrow>summary').first().click();
 await L('distinct').check();assert.match(await txt('#count'),/9 套/);
 await L('only').check();assert.match(await txt('#recalc'),/41 套/);
 await L('only').uncheck();await L('distinct').uncheck();
-await L('minus').click();await expect('48.96');await L('plus').click();await L('plus').click();
-await expect('65.24');await L('minus').click();await page.reload();await expect('53.90');
+await L('minus').click();await expect('49.22');await L('plus').click();await L('plus').click();
+await expect('65.41');await L('minus').click();await page.reload();await expect('54.14');
 await page.setViewportSize({width:390,height:860});await shot('eleven390');
 console.log('11 OK');
 await page.setViewportSize({width:1290,height:1024});

@@ -300,3 +300,9 @@ dialog::backdrop{background:#12133180;backdrop-filter:blur(4px)}dialog h2{font-s
 .altrow span.score-tag{font-size:11px;color:#536a73}
 @media(max-width:610px){.roster-options{width:100%;gap:2px 12px}.althead{gap:3px}.roster-options .check{font-size:12px}.lead-mini span{font-size:10px}}
 @media(max-width:380px){.roster-options{gap:2px 9px}.roster-options .check{font-size:11px}.roster-options .check input{width:14px;height:14px}}
+
+.audit-readout{display:grid;grid-template-columns:1fr auto;gap:6px 15px;color:var(--muted);background:#f5f5fc;padding:13px 15px;border-radius:11px;margin:12px 0;font-size:14px}
+.audit-readout b{color:var(--ink);text-align:right}
+#recalc{flex-wrap:wrap}
+#recalc span{line-height:1.7}
+@media(max-width:610px){#recalc button{padding:6px 9px}}

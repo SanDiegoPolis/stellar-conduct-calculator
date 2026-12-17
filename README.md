@@ -8,7 +8,7 @@
 
 - 已有允许角色不上场，专武也可留在背包。账户成本仍包括未上场角色和没用上的已有专武。角色上场时命座不能比现有低，使用专武时精炼也不能降低。
 - 必上要求角色入队，允许加命和加精炼。「锁定上场」必须上场并精确匹配。「锁定可替补」可以不上场，但上场时要与选定的命座和专武精炼完全相同，不上场也要预留全部投入。锁定未持有的角色时不可再抽取。排除禁止该角色入队。
-- 只统计合计恰好等于预算的记录。先按单轮全队期望秒伤降序，再按场上配置使用的金数降序。只看不同阵容时，以无序的四人集合去重，保留该组最高值。若没有预录结果，先枚举并复算可用阵容。只有没有合法组合时才提示调整条件或金数。
+- 只统计合计恰好等于预算的记录。先按单轮全队期望秒伤降序，再按场上配置使用的金数降序。只看不同阵容时，以无序的四人集合去重，保留该组最高值。勾选「主 C 不同也算不同阵容」后再按站场角色区分。若没有预录结果，先枚举并复算可用阵容。只有没有合法组合时才提示调整条件或金数。
 - 0 金提供纯四星过渡队，1 金提供[米提亚过渡配队](https://guide.sudloh.com/mitya/team)。启用神子后 1 金可以计算部分队伍，没有可算配置时才显示过渡建议。限定特殊阵容时不展示冲突的过渡队。
 
 ## 下位武器与神子
@@ -26,8 +26,11 @@
 ### 快算
 
 1. 在每个模板里枚举符合账号、预算、指定卡池和锁定规则的最终配置。大预算会先显示初筛结果，背景完成后再显示全档快算。若配置数超过 8,000，只列总榜前 2,000，另保留每种四人组合的最佳值。
-2. 根据本地模拟的分角色输出和队伍伤害，估计每个配置的基础贡献。直接有实算的数据优先。缺少命座或精炼数据时使用单变量测算比例和插值。在 0、2、6 命参考配置中换装测算每名队友输出的变化，单独记录反应余量。同轴的收益按队员相乘，木偶切换长短轴的样本用全队比值。不同队伍增益交互和角色成长并不完全独立，快算可能有明显误差，特别是木偶队。
-3. 枚举候选下位武器组合并核对库存。按五项非负伤害贡献比较，去掉所有分项均不占优的组合。用全队总贡献排序，每个角色和专武配置只保留武器最优的一行。已覆盖全部武器组合的队伍会直接读取逐组模拟最高值。界面用「快算估值」「武器精算」「全档精算」区分。
+2. 根据本地模拟的分角色输出和队伍伤害，估计每个配置的基础贡献。直接有实算的数据优先。缺少命座或精炼数据时使用单变量测算比例和插值。在 0、2、6 命参考配置中换装测算每名队友输出的变化，单独记录反应余量。同轴的收益按队员相乘，木偶切换长短轴的样本用全队比值。不同队伍增益交互和角色成长并不完全独立，快算可能有明显误差，此次旧版样本中冰神站场的平均绝对误差最高。
+3. 枚举候选下位武器组合并核对库存。按五项非负伤害贡献比较，去掉所有分项均不占优的组合。用全队总贡献排序，每个角色和专武配置只保留武器最优的一行。已覆盖全部武器组合的队伍会直接读取逐组模拟最高值。若只模拟了推荐武器，则显示「配装已校对」。其余估值仅在相同角色配置有参考时按同武器复算值与估值之比修正。快算中的武器择优仍按估值进行。
+4. 「校对本档」固定每套的推荐武器，对未覆盖的配装补算并重排。单队精算也会更新排名。复算结果匹配武器与精炼。武器最优记录还匹配库存、候选范围和五星限制。缓存按数据版本隔离，浏览器最多持久化最近 1,800 个配装与 250 个精算首选，超出后可重新计算。
+
+见 [校对报告](DPS-audit.md)。
 
 ### 精算
 
@@ -56,13 +59,28 @@
 ```powershell
 node make_demos.cjs
 python build.py
-node --test solver.test.js planner.test.js spending.test.js slots.test.js equipment.test.js custom.test.js
+node --test solver.test.js planner.test.js spending.test.js slots.test.js equipment.test.js custom.test.js different.test.js audit.test.js
 ```
 
-可选的 `node browser.test.cjs` 、`node gap.test.cjs`、`node pool.test.cjs` 和 `node slots.test.cjs`、`node equipment.test.cjs`、`node custom.test.cjs` 需要可解析的 playwright 模块和本机 Edge。可用 `BROWSER_CHANNEL` 选择已安装的 Chromium 渠道。浏览器测试使用独立的临时上下文，覆盖加减预算、手动输入、双角色锁定、主 C、排除、翻页、恢复和展示页入口。桌面和手机宽度均校验溢出、头像及页脚。
+可选的 `node audit.test.cjs`、`node different.test.cjs`、`node browser.test.cjs` 、`node gap.test.cjs`、`node pool.test.cjs` 和 `node slots.test.cjs`、`node equipment.test.cjs`、`node custom.test.cjs` 需要可解析的 playwright 模块和本机 Edge。可用 `BROWSER_CHANNEL` 选择已安装的 Chromium 渠道。浏览器测试使用独立的临时上下文，覆盖加减预算、手动输入、双角色锁定、主 C、排除、翻页、恢复和展示页入口。桌面和手机宽度均校验溢出、头像及页脚。
 
 若需重建旧参考数据，使用 `python prepare.py` 获取脚本标注的公开版本，或 `python prepare.py <目录>` 读取该目录的 mitia.json、anastasya.json 和 sandrone.json 原始文件。转换器校验版本、候选计金、武器和条数，版本变化需重新核对基准结果。
 
 完整本机构建使用 `.cache/engine.gz`，该本地缓存和构建产物不提交。源文件不包含站点访问记录。构建时核对缓存 SHA-256，再压缩封装进本地计算器，展示页不含计算模块。离线执行环境禁用联网和同源访问。没有该缓存时，`build.py` 会提示并生成只支持快算和已缓存武器结果的页面。需要重建缓存时，`python prepare_runtime.py <目录>` 只从同版本 7.3.0 公开表与隔离浏览器的 calc73.har 提取计算脚本和游戏 JSON。不要把个人浏览记录放入仓库。只用于本机，不对外分发。
 
 若需抽检已保存的计算结果，运行 `node replay_equipment.cjs`，它会在无头浏览器里断网抽检四类数据。带 `--full` 会重放整批并将日志写入 `.cache/replay`，可能耗时较长。复核变更以后，可用 `python pack_equipment.py .cache/replay` 重打包，之后重新生成示例、构建并跑测试。
+
+## 重建武器校对表
+
+在可用的本地引擎缓存和 Playwright 环境下运行以下命令。使用空的 `.cache/dps-audit` 目录开始全新复算。同版本中断可以继续，脚本会跳过已完成的键。参数 `--prepare-only` 只生成输入清单。数据、算法或引擎变化后请先把旧缓存另存。构建产物不含复算日志。
+
+```powershell
+node audit_replay.cjs
+node audit_replay.cjs --controls
+node audit_replay.cjs --validation
+node audit_replay.cjs --leaders
+python pack_audit.py .cache/dps-audit
+node make_demos.cjs
+python build.py
+node --test audit.test.js
+```

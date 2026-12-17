@@ -27,7 +27,7 @@ const saved=await page.evaluate(()=>{
  delete x.split;x.pools={12:'weapon',13:'character'};
  localStorage.setItem(k,JSON.stringify(x));return x;
 });
-await page.reload();await score('76.00');
+await page.reload();await score('75.63');
 assert.equal(await L('weaponGold').inputValue(),'1');
 assert.equal(await L('characterGold').inputValue(),'1');
 assert.equal(await L('autoSplit').isChecked(),false);

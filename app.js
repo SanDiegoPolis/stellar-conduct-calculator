@@ -1,5 +1,8 @@
 const data=Solver.decode(DATA);
-const equip=Equipment.create(CATALOG,GEAR,MEASURED,PRECALC,CHECKED);
+let scoreStorage=null;
+try{if(!location.hash.startsWith('#demo='))scoreStorage=localStorage}catch{}
+const accuracy=Accuracy.create(CALIBRATION,scoreStorage,AUDIT_VERSION,EXTENDED);
+const equip=Equipment.create(CATALOG,GEAR,MEASURED,PRECALC,CHECKED,accuracy);
 const countFmt=n=>n.toLocaleString('zh-CN');
 const key='stellar-73-account-v1';
 const demo=/^#demo=(\d{1,2})$/.exec(location.hash);
@@ -192,7 +195,7 @@ function alternatives(){
  const grouped=split?result.differentByLead:result.different;
  activeRows=state.distinct?grouped:all;
  const label=document.querySelector('#recalc > span');
- if(label&&/^全档(精算|快算) · /.test(label.textContent)){
+ if(label&&/^全档(精算|快算|校对) · /.test(label.textContent)){
    label.textContent=label.textContent.replace(/[\d,]+ 支队伍/,grouped.length+' 支队伍');
  }
  const n=activeRows.length,top=all[0];
@@ -206,9 +209,9 @@ function alternatives(){
    <summary aria-label="第 ${i+start+1} 名，${r.members.map(nice).join('，')}，查看差异">
      <span class="rank">${String(i+start+1).padStart(2,'0')}</span>
      <div class="minis">${r.members.map(m=>`<div class="mini${split&&m.id===r.lead?' lead-mini':''}">${icon(m.id)}<div><b>${shortName(m)}</b><span>${split&&m.id===r.lead?'主C ':''}${conf(m)}</span></div></div>`).join('')}</div>
-     <div class="score"><b>${r.estimated?'≈':''}${fmt(r.dps)} <small>万/秒</small></b><span>${drop===0?'并列':drop<.01?'低于 0.01%':'−'+drop.toFixed(2)+'%'}</span></div>
+     <div class="score"><b>${r.method==='fast'?'≈':''}${fmt(r.dps)} <small>万/秒</small></b><span>${drop===0?'并列':drop<.01?'低于 0.01%':'−'+drop.toFixed(2)+'%'}</span></div>
      <span class="chev">⌄</span>
-   </summary><div class="diff">与首选相比，${deltas(r,top)}。${r.method==='exact'?'本队武器已经逐组精算。':'快算已按全队伤害筛选下位武器。'}${r.axis?'木偶采用'+axis(r)+'。':''}</div>
+   </summary><div class="diff">与首选相比，${deltas(r,top)}。${r.method==='exact'?'本队武器已经逐组精算。':r.method==='checked'?'已按本组武器复算，不代表武器已穷举。':'当前为快算估值。'}${r.axis?'木偶采用'+axis(r)+'。':''}</div>
    ${details(r,state,true)}</details>`;
  }).join('');
  $('pages').innerHTML=pages>1?`<button data-page="${page-1}" ${!page?'disabled':''}>上一页</button>
@@ -234,7 +237,7 @@ let lastKey='';
 function display(preserve=false){
  page=0;inputs(preserve);
  const rows=result.results,top=rows[0],g=state.budget;
- $('quick').textContent=top?(top.estimated?'≈':'')+fmt(top.dps)+' 万/秒 ↓':(result.error?'检查条件 ↓':g<2?'过渡建议 ↓':'查看提示 ↓');
+ $('quick').textContent=top?(top.method==='fast'?'≈':'')+fmt(top.dps)+' 万/秒 ↓':(result.error?'检查条件 ↓':g<2?'过渡建议 ↓':'查看提示 ↓');
  const expanded=$('best').querySelector('details')?.open;
  const change=top?changes(top,state):null;
  const next=top&&g-result.spent===1?change.added.map(p=>p.replace(/\s\+1$/,'')).join('、'):'';
@@ -337,11 +340,16 @@ function status(text,actions=[]){
   const btn=document.createElement('button');btn.className='text clear';btn.textContent=label;btn.onclick=fn;meter.append(btn);
  }
 }
-let current=null,stopDialog=null;
+let current=null,stopDialog=null,pendingCheck=null;
 function stopCheck(){
  if(stopDialog)stopDialog();stopDialog=null;
 }
-$('checkDialog').onclose=stopCheck;
+$('checkDialog').onclose=()=>{
+ stopCheck();
+ const update=pendingCheck;
+ pendingCheck=null;
+ if(update&&current===update){lastKey='';render()}
+};
 function verify(row){
  if(!Supplement.available||!row?.plan)return;
  const dialog=$('checkDialog'),body=$('checkContent');
@@ -349,14 +357,24 @@ function verify(row){
  const header=`<p>${row.members.map(nice).join('、')}</p>`;
  body.innerHTML=header+`<p>逐组比较替代武器，角色配置和专武不变。</p><progress max="${n}" value="0"></progress><p id="progress" role="status">启动中…</p>`;
  dialog.showModal();
- let best;
- const jobs=Supplement.enumerate(equip,[row.plan],state.excludeFiveWeapons,winner=>{best=winner});
+ let best,sameDps;
+ const jobs=Supplement.enumerate(equip,[row.plan],state.excludeFiveWeapons,winner=>{best=winner},(ids,dps,flow)=>{
+   if(ids.every((w,i)=>w===row.gear[i])){
+     sameDps=dps;accuracy.remember(equip.resultKey(row.plan,ids),dps,flow);
+   }
+ });
  stopDialog=Supplement.start(jobs,{
   onProgress:k=>{body.querySelector('progress').value=k;$('progress').textContent=`已算 ${k} / ${n} 组，关闭窗口可停止。`},
   onComplete:()=>{
    stopDialog=null;
+   equip.rememberWinner(best,state.excludeFiveWeapons);
+   accuracy.flush();
+   pendingCheck=current;
+   const was=row.estimate??row.dps;
+   const percent=(num,den)=>((num/den-1)*100).toFixed(2)+'%';
    body.innerHTML=header+`<div class="confirmDps">本队最高 <b>${fmt(best.dps)} 万 / 秒</b></div>
-   <p>已比较 ${countFmt(n)} 组武器${best.axis?'，采用'+axis(best):''}。此结果只比较本队，未改动其他配置的快算排名。</p>`+
+   <p>已比较 ${countFmt(n)} 组武器${best.axis?'，采用'+axis(best):''}。关闭后将按精算结果重新排名。</p>
+   <div class="audit-readout"><span>原配装估值</span><b>${fmt(was)} 万/秒</b><span>同武器复算</span><b>${fmt(sameDps)} 万/秒</b><span>原估值相对复算</span><b>${percent(was,sameDps)}</b><span>改用最佳武器的提升</span><b>${percent(best.dps,sameDps)}</b></div>`+
    best.members.map(m=>`<div class="gear-result">${icon(m.id)}<b>${nice(m)}</b><span>${m.weapon}</span></div>`).join('');
   },
   onError:()=>{stopDialog=null;body.textContent='精算未完成，原来的快算结果未改动。'}
@@ -364,15 +382,45 @@ function verify(row){
 }
 document.addEventListener('click',e=>{
  const el=e.target.closest('[data-verify]');if(!el)return;
+ if(halt){$('announce').textContent='当前计算还在进行中，完成后可精算单队。';return}
  const row=[...result.results,...result.differentByLead].find(r=>r.plan?.join('/')===el.dataset.verify);
  verify(row);
 });
+function auditBudget(task){
+ const {q,base,no5}=task;
+ const total=result.needAudit,old=result;
+ const collector=Ranking.collect(base,state,q.count);
+ const jobs=Supplement.checkAll(equip,task,collector.add);
+ status('正在逐一校对推荐配装…',[['停止',()=>{
+    halt?.();halt=null;accuracy.flush();lastKey='';render();
+ }]]);
+ const progress=meter.querySelector('span');
+ let last=0;
+ halt=Supplement.start(jobs,{
+   onProgress:n=>{if(performance.now()-last>300||n===total){
+     progress.textContent='正在按原武器复算 '+countFmt(n)+' / '+countFmt(total)+' 套';last=performance.now();
+   }},
+   onComplete:()=>{
+     halt=null;
+     const done=collector.finish();
+     for(const row of [...done.results.slice(0,100),...done.differentByLead]){
+       if(row.method==='checked')accuracy.remember(equip.resultKey(row.plan,row.gear),row.dps,row.axis);
+     }
+     accuracy.flush();
+     done.results[0]={...done.results[0],rankedChecked:true};
+     complete(task,done,false,true);
+   },
+   onError:()=>{halt=null;status('校对中断，未完成的配装仍为估值。',[['重新排名',()=>{lastKey='';render()}]])}
+ });
+}
 function whole(task){
  const {base,q,no5}=task;
  const total=result.combos;
  const old=result;
  const collector=Ranking.collect(base,state,q.count);
- const jobs=Supplement.enumerate(equip,q.plans(),no5,collector.add);
+ const jobs=Supplement.enumerate(equip,q.plans(),no5,(winner,n)=>{
+   collector.add(winner,n);equip.rememberWinner(winner,no5);
+ });
  let count=0;
  const progressText=()=>`全档精算　${countFmt(count)} / ${countFmt(total)} 组武器`;
  status(progressText(),[['停止',()=>{
@@ -387,24 +435,34 @@ function whole(task){
        progress.textContent=progressText();lastPaint=performance.now();
      }
    },
-   onComplete:()=>{halt=null;const done=collector.finish();done.results[0].rankedExact=true;complete(task,done,true)},
+   onComplete:()=>{
+     halt=null;const done=collector.finish();
+     for(const row of [...done.results.slice(0,100),...done.differentByLead])equip.rememberWinner(row,no5);
+     accuracy.flush();
+     done.results[0]={...done.results[0],rankedExact:true};complete(task,done,true)
+   },
    onError:()=>{halt=null;status('精算中断，快算结果已保留。',[['重试',()=>whole(task)]])}
  });
 }
-function complete(task,done,exact=false){
+function complete(task,done,exact=false,audited=false){
  result=done;display(document.activeElement===$('gold'));
  const n=countFmt(result.combos);
- const text=`${exact?'全档精算':'全档快算'} · ${countFmt(result.examined)} 套配置，${(state.distinct&&state.byLead?result.differentByLead:result.different).length} 支队伍，${n} 组武器`;
+ const text=`${exact?'全档精算':audited?'全档校对':'全档快算'} · ${countFmt(result.examined)} 套配置，${(state.distinct&&state.byLead?result.differentByLead:result.different).length} 支队伍，${n} 组武器`;
  const actions=[];
  if(!exact&&Supplement.available){
   if(result.results[0].method!=='exact')actions.push(['精算首选',()=>verify(result.results[0])]);
+  if(result.needAudit)actions.push(['校对本档',()=>{
+    const go=()=>auditBudget(task);
+    if(result.needAudit>800)status(`将校对 ${countFmt(result.needAudit)} 套推荐配装，每套只算当前选中的武器。耗时较长，可随时停止。`,[['开始校对',go],['返回',()=>complete(task,result)]]);
+    else go();
+  }]);
   actions.push(['全档精算',()=>{
     if(result.combos>1500){
      status(`将逐一模拟 ${n} 组武器，可能耗时很长。可先锁定配置或只精算一队。`,[['开始精算',()=>whole(task)],['返回',()=>complete(task,result)]]);
     }else whole(task);
   }]);
  }
- status(text,actions);
+ status(text+(result.needAudit?'；待校对 '+countFmt(result.needAudit)+' 套配置':''),actions);
 }
 function render(preserve=false){
  const fingerprint=JSON.stringify({...state,distinct:false,byLead:false});

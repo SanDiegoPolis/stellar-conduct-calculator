@@ -29,8 +29,11 @@ def build():
     catalog=json.loads(read('templates.json'))
     baseline=[row for f in ['simulations.json','yae.json','anchors.json'] for row in json.loads(read(f))]
     demoWeapons=json.loads(read('verified.json'))
+    version=hashlib.sha256()
+    for name in ['worker.js','templates.json','gear.json','planner.js','equipment.js','calibration.json','extended.json']:
+        version.update(read(name).encode('utf-8'))
     assets='\n'.join('const '+n+'='+script_data(v)+';' for n,v in [
-        ('CATALOG',catalog),('GEAR',json.loads(read('gear.json'))),
+        ('EXTENDED',json.loads(read('extended.json'))),('CALIBRATION',json.loads(read('calibration.json'))),('AUDIT_VERSION','stellar-dps-'+version.hexdigest()[:16]),('CATALOG',catalog),('GEAR',json.loads(read('gear.json'))),
         ('MEASURED',json.loads(read('measurements.json'))+json.loads(read('refines.json'))),('PRECALC',baseline),('CHECKED',demoWeapons)])
     dest=Path('dist')
     dest.mkdir(exist_ok=True)
@@ -41,7 +44,7 @@ def build():
                 'ENGINE':read('solver.js'),'IMAGES':script_data(images),
                 'DATA':script_data(demo if home else data),
                 'COMMON':read('common.js'),'APP':read('site.js' if home else 'app.js'),
-                'EXTRA':'' if home else '\n'.join([read('planner.js'),read('equipment.js'),assets,read('ranking.js'),read('supplement.js')]),
+                'EXTRA':'' if home else '\n'.join([read('planner.js'),read('equipment.js'),read('accuracy.js'),assets,read('ranking.js'),read('supplement.js')]),
                 'LOCAL_LIB':'' if home else offline()}
         page=read('layout.html')
         for k,v in values.items():page=page.replace('@@'+k+'@@',v)

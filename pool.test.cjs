@@ -27,25 +27,25 @@ const pool=async mode=>{
 };
 const chosen=async()=>await L('autoSplit').isChecked()?'all':(await L('weaponGold').inputValue()==='0'?'character':'weapon');
 const fit=async()=>{const ext=await page.evaluate(()=>[document.documentElement.scrollWidth-innerWidth, ...Array.from(document.querySelectorAll('.quota')).map(n=>n.scrollWidth-n.clientWidth)]);assert.ok(ext.every(x=>x<2),'overflows '+ext)};
-await expect('53.90');assert.equal(await chosen(),'all');
-await pool('character');assert.match(await txt('#recalc'),/64 套/);await expect('53.90');
+await expect('54.14');assert.equal(await chosen(),'all');
+await pool('character');assert.match(await txt('#recalc'),/64 套/);await expect('54.14');
 assert.equal(await txt('#used'),'10 金');assert.match(await txt('#best .gear'),/超越之匙 精1/);
-await pool('weapon');await expect('50.54');assert.match(await txt('#recalc'),/46 套/);
-assert.match(await txt('#best .upgrade'),/白湖冬羽精1/);assert.match(await txt('.altrow .score'),/50.26/);
+await pool('weapon');await expect('50.62');assert.match(await txt('#recalc'),/46 套/);
+assert.match(await txt('#best .upgrade'),/白湖冬羽精1/);assert.match(await txt('.altrow .score'),/50.48/);
 assert.match(await txt('#best .sunk'),/达妮卡/);await shot('poolFull');
-await page.reload();assert.equal(await chosen(),'weapon');await expect('50.54');assert.equal(await L('rule4').inputValue(),'must');
-await L('plus').click();await expect('51.83');assert.match(await txt('#recalc'),/82 套/);
-await pool('character');await expect('65.24');assert.match(await txt('#recalc'),/138 套/);
-await L('minus').click();await L('minus').click();await expect('48.96');assert.ok(await L('weaponGold').isDisabled());
-await L('plus').click();await pool('weapon');await expect('50.54');
+await page.reload();assert.equal(await chosen(),'weapon');await expect('50.62');assert.equal(await L('rule4').inputValue(),'must');
+await L('plus').click();await expect('51.88');assert.match(await txt('#recalc'),/82 套/);
+await pool('character');await expect('65.41');assert.match(await txt('#recalc'),/138 套/);
+await L('minus').click();await L('minus').click();await expect('49.22');assert.ok(await L('weaponGold').isDisabled());
+await L('plus').click();await pool('weapon');await expect('50.62');
 for(const width of [320,360,390,600,780,856,1024,1172,1360]){await page.setViewportSize({width,height:850});await fit()}
 await page.setViewportSize({width:390,height:840});await shot('poolMobile');
 await L('clear').click();assert.equal(await chosen(),'weapon');assert.match(await txt('.empty p'),/已有角色/);
-await L('undo').click();await expect('50.54');
+await L('undo').click();await expect('50.62');
 await gold(13);await page.getByText('全档精算',{exact:true}).click();if(await page.getByText('开始精算',{exact:true}).count())await page.getByText('开始精算',{exact:true}).click();await page.locator('iframe').waitFor({state:'attached'});await pool('character');assert.equal(await chosen(),'character');
 assert.equal(await page.locator('iframe').count(),0);
-await gold(11);await expect('53.90');assert.equal(await txt('#count'),'63 套');
-await L('reset').click();assert.equal(await chosen(),'all');await page.waitForFunction(()=>document.querySelector('#recalc').innerText.includes('全档快算 ·'));await expect('127.26');
+await gold(11);await expect('54.14');assert.equal(await txt('#count'),'63 套');
+await L('reset').click();assert.equal(await chosen(),'all');await page.waitForFunction(()=>document.querySelector('#recalc').innerText.includes('全档快算 ·'));await expect('127.18');
 console.log('Pool selection and mobile, persistence, reset, in-flight cancellation all passed');
 assert.deepEqual(err,[]);console.log('browser OK')
 }finally{await browser.close()}
