@@ -26,11 +26,15 @@ def build():
     data=json.loads(read('data.json'))
     demo=json.loads(read('demos.json'))
     images=['data:image/webp;base64,'+base64.b64encode(Path('assets',str(i)+'.webp').read_bytes()).decode('ascii') for i in range(12)]
-    baseline=json.loads(read('simulations.json'))+json.loads(read('yae.json'))+json.loads(read('anchors.json'))
+    catalog=json.loads(read('templates.json'))
+    def active(row):
+        ti,*codes=map(int,row[0].split('/'))
+        return all(slot[0]!=11 or code==10 for slot,code in zip(catalog['teams'][ti]['slots'],codes))
+    baseline=[row for f in ['simulations.json','yae.json','anchors.json'] for row in json.loads(read(f)) if active(row)]
     demoWeapons=json.loads(read('verified.json'))
     assets='\n'.join('const '+n+'='+script_data(v)+';' for n,v in [
-        ('CATALOG',json.loads(read('templates.json'))),('GEAR',json.loads(read('gear.json'))),
-        ('MEASURED',json.loads(read('measurements.json'))),('PRECALC',baseline),('CHECKED',demoWeapons)])
+        ('CATALOG',catalog),('GEAR',json.loads(read('gear.json'))),
+        ('MEASURED',[x for x in json.loads(read('measurements.json')) if '/yae/' not in x[0]]),('PRECALC',baseline),('CHECKED',demoWeapons)])
     dest=Path('dist')
     dest.mkdir(exist_ok=True)
     for home in [False,True]:

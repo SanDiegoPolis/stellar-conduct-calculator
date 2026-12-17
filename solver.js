@@ -22,8 +22,9 @@ const Solver = (() => {
       && (s.pool===undefined||poolTypes.includes(s.pool))
       && (s.pools===undefined||(s.pools && typeof s.pools==='object' && !Array.isArray(s.pools)
         && Object.entries(s.pools).every(([g,p])=>String(+g)===g && integer(+g,1,35)&&poolTypes.includes(p))))
-      && (s.yae===undefined||integer(s.yae,0,6))
-      && ['requireYae','excludeFiveRoles','excludeFiveWeapons'].every(k=>s[k]===undefined||typeof s[k]==='boolean')
+      && (s.yae===undefined||s.yae===1)
+      && (s.requireYae===undefined||s.requireYae===false)
+      && ['excludeFiveRoles','excludeFiveWeapons'].every(k=>s[k]===undefined||typeof s[k]==='boolean')
       && typeof s.only5==='boolean' && typeof s.distinct==='boolean'
       && Array.isArray(s.units) && s.units.length===5 && s.units.every(u=>u&&
         integer(u.c,-1,6) && integer(u.r,0,5) && ['owned','fixed','bench','must','out'].includes(u.rule)
@@ -40,11 +41,11 @@ const Solver = (() => {
   }
   // Retain sunk costs for benched characters and unequipped signature weapons.
   function evaluate(row,s,spent,mandatory,excluded,quotas) {
-    if((s.requireYae&&!s.excludeFiveRoles&&!(row.mask&(1<<yaeId))) || (row.mask&mandatory)!==mandatory || row.mask&excluded || (s.only5 && row.members.some(m=>!isFive(m.id)))
+    if((row.mask&mandatory)!==mandatory || row.mask&excluded || (s.only5 && row.members.some(m=>!isFive(m.id)))
        || (s.lead!==-1 && row.lead!==s.lead))return -1;
     let total=spent, weapons=0;
     for(const m of row.members) {
-      if(m.id===yaeId&&(s.excludeFiveRoles||m.c!==(s.yae??1)||m.r!==0))return -1;
+      if(m.id===yaeId&&(s.excludeFiveRoles||m.c!==1||m.r!==0))return -1;
       if(s.excludeFiveWeapons && m.r===0 && m.rarity===5)return -1;
       if(m.id>=5)continue;
       const u=s.units[m.id];
@@ -71,7 +72,7 @@ const Solver = (() => {
     const q=quotas[s.budget];
     let error='';
     if(spent>s.budget)error='配置已占 '+spent+' 金，超过预算 '+(spent-s.budget)+' 金。';
-    else if(mandatory===31||(s.requireYae&&!s.excludeFiveRoles&&s.units.filter(u=>['must','fixed'].includes(u.rule)).length>=4))error='四人队最多指定 4 位角色上场，请放开至少一位。';
+    else if(mandatory===31)error='四人队最多指定 4 位角色上场，请放开至少一位。';
     else if(s.lead!==-1 && (excluded&(1<<s.lead)))error='指定的主 C 已被排除，请更改主 C 或角色条件。';
     else if(s.only5 && five.filter((_,i)=>!(excluded&(1<<i))).length+(s.excludeFiveRoles?0:1)<4)error='可用五星不足四人，请允许四星补位或减少排除的角色。';
     else if(s.budget>0&&q.weapon===s.budget&&s.units.every(u=>u.c===-1))error='仅武器池不能新增角色。请先填写已有角色，或将至少一金改为「角色池」或「不限」。';

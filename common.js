@@ -19,7 +19,7 @@ function lineup(row){
  return `<div class="cards">${row.members.map((m,i)=>`<div class="card u${m.id}">
  <div class="pic">${icon(m.id,'large')}${i===0?'<span class="leadtag">主 C</span>':''}</div>
  <div class="info"><b>${shortName(m)}</b> <strong>${conf(m)}</strong></div>
- <div class="gear" title="${m.weapon}">${m.weapon}</div></div>`).join('')}</div>`;
+ <div class="gear" title="${m.weapon}">${m.weapon.replace(/ 精(\d+)$/, '<span class="refine"> 精$1</span>')}</div></div>`).join('')}</div>`;
 }
 function details(row,state,open=false) {
  const {added,stored}=changes(row,state);
@@ -28,12 +28,12 @@ function details(row,state,open=false) {
  <div class="inner">${row.members.map(m=>`<div class="equipment"><b>${nice(m)}</b><span>${m.weapon}</span><span>${m.set}</span><b>${unitCost(m)} 金</b></div>`).join('')}
  <div class="extra"><b>需要补抽</b>　${added.join('、')||'当前配置已满足'}</div>
  ${steps.length>1?`<div class="itinerary"><b>逐金补抽</b><ol>${steps.map(step=>`<li><span>第${step.gold}金</span><span>${step.pool==='character'?'角色池':'武器池'}</span><strong>${step.label}</strong></li>`).join('')}</ol></div>`:''}
- ${row.plan&&row.method==='fast'?'<button type="button" class="verify" data-verify="'+row.plan.join('/')+'">逐组精算这套的替代武器 ↗</button>':''}
+ ${row.plan&&row.method==='fast'?'<button type="button" class="verify" data-verify="'+row.plan.join('/')+'">精算本队武器</button>':''}
  ${stored.length?`<div class="extra"><b>已计入</b>　${stored.join('、')}</div>`:''}</div></details>`;
 }
 function resultTitle(row,budget,count){
- return `${glow()}<div class="line winner"><h2>${titleIcon} ${row.rankedExact?'精算最优':'推荐配置'}</h2><span>${budget} 金　 /　 ${count} 套可选</span></div>
- <div class="metric"><div><span class="num">${fmt(row.dps)}</span> <b>万 / 秒</b></div><div class="estimate">全队秒伤${row.method==='exact'?' · 武器精算':' · 快算估值'}${axis(row)?' · '+axis(row):''}</div></div>`;
+ return `${glow()}<div class="line winner"><h2>${titleIcon} ${row.rankedExact?'全档精算推荐':'快算推荐'}</h2><span>${budget} 金　 /　 ${count} 套可选</span></div>
+ <div class="metric"><div><span class="num">${fmt(row.dps)}</span> <b>万 / 秒</b></div><div class="estimate">全队秒伤${row.method==='exact'?' · 本队已精算':' · 估算'}${axis(row)?' · '+axis(row):''}</div></div>`;
 }
 document.querySelectorAll('[data-help]').forEach(btn=>btn.onclick=()=>$('guide').showModal());
 $('guide').addEventListener('click',e=>{if(e.target===$('guide')){

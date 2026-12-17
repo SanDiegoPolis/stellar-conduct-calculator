@@ -24,20 +24,21 @@ test('Unique 70 templates, 32 templates with one free Yae; catalog is dimensione
   if(id===11){assert.equal(n,'八重神子');assert.equal(sig,0)}
  }
 });
-test('0 to 6 constellations of Yae never consume a pull or enter upgrade schedule',()=>{
- assert.equal(S.initial().yae,1);
- for(let y=0;y<=6;y++){
-  const s={...account(),yae:y,requireYae:true};
-  const q=search(s);assert.equal(q.examined,139);
-  assert.equal(q.spent,11);
-  for (const row of q.results){
-    const m=row.members.find(m=>m.id===11);assert.equal(m.c,y);assert.equal(m.r,0);
-    const st=S.schedule(row,s);assert.equal(st.length,1);assert.ok(st[0].id<5);
-    assert.ok(!JSON.stringify(S.changes(row,s)).includes('神子'));
-    const j=opt.exactJob(row.plan,row.gear);assert.equal(j.slots[m.slot][1],y);
-    assert.equal(j.slots[m.slot][2],m.weaponId);
-  }
+test('Yae can only be an optional one-constellation, zero-cost teammate',()=>{
+ const s=account();assert.equal(s.yae,1);
+ const q=search(s);assert.equal(q.examined,346);assert.equal(q.spent,11);
+ const joined=q.results.filter(r=>r.members.some(m=>m.id===11));
+ assert.equal(joined.length,139);
+ for(const row of joined){
+  const m=row.members.find(m=>m.id===11);
+  assert.equal(m.c,1);assert.equal(m.r,0);
+  assert.equal(opt.exactJob(row.plan,row.gear).slots[m.slot][1],1);
+  assert.ok(S.schedule(row,s).every(step=>step.id<5));
+  assert.ok(!JSON.stringify(S.changes(row,s)).includes('神子'));
  }
+ for (const c of [0,2,3,4,5,6])assert.ok(!S.valid({...s,yae:c}));
+ assert.ok(!S.valid({...s,requireYae:true}));
+ s.excludeFiveRoles=true;assert.equal(search(s).examined,207);
 });
 test('Two exclusions are independent, non-signature only, respect all results and five-star-only',()=>{
  for(const excludeFiveWeapons of [true,false])for(const excludeFiveRoles of [true,false])for(const only5 of [false,true]){
@@ -73,7 +74,7 @@ test('Team-wide equipment rankings agree with both independently simulated full 
 test('Full four-star exclusions still admit an owned signature and normal team controls',()=>{
  const s=account();
  s.excludeFiveWeapons=true;s.yae=1;
- s.units[0]={c:2,r:1,rule:'fixed'};s.lead=0;s.requireYae=true;
+ s.units[0]={c:2,r:1,rule:'fixed'};s.lead=0;
  const r=search(s);assert.ok(r.results.length);
  assert.ok(r.results.every(x=>x.members[0].r===1&&x.members[0].weaponId===14525));
  assert.ok(r.results.every(x=>x.members.slice(1).every(m=>m.rarity<5)));

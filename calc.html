@@ -23,18 +23,22 @@
 <p id="pool-hint" hidden></p>
 <div class="legend fields"><span>角色</span><span>命座</span><span>专武</span><span>条件</span></div>
 <div id="units"></div>
-<p class="hint">「已有」允许加抽。「锁定上场」和「锁定可替补」均固定配置，替补时已投入的金不会退回。</p>
-<div class="subs">
-<div class="line"><h3>替补与下位武器</h3><button type="button" class="text clear" id="openGear">候选清单 ↗</button></div>
-<div class="fields char" id="yaeRow"><span class="person" id="yaeName"></span><select id="yae" aria-label="八重神子命座"></select><span class="free">0 金</span><select id="yaeRule" aria-label="八重神子条件"><option value="auto">可选</option><option value="must">必上</option></select></div>
-<div class="subFilter">
-<label class="check"><input type="checkbox" id="noWeapon">排除五星下位武器</label>
-<label class="check"><input type="checkbox" id="noRole">排除五星下位角色</label>
-</div><p class="hint" id="subNote"></p></div>
-<div class="filters line"><label>主 C <select id="lead"><option value="-1">不限</option><option value="0">米提亚</option><option value="1">冰神</option><option value="4">木偶</option></select></label><label class="check"><input id="only" type="checkbox">仅五星角色</label></div>
+<div class="filters" role="group" aria-label="队伍筛选">
+<div class="line"><label class="check"><input id="only" type="checkbox">仅五星角色</label>
+<label>主 C <select id="lead"><option value="-1">不限</option><option value="0">米提亚</option><option value="1">冰神</option><option value="4">木偶</option></select></label></div>
+<div class="line"><label class="check"><input type="checkbox" id="noWeapon">排除五星下位武器</label>
+<button type="button" class="text clear" id="openGear">武器清单</button></div>
+</div>
 </div>
 </aside>
 <div id="output">
+<section class="panel yae-card line" id="yaeCard" aria-label="八重神子">
+<div class="person" id="yaeName"></div>
+<div class="yae-choice" role="group" aria-label="一命八重神子是否参与配队">
+<button type="button" id="yaeOn" aria-pressed="true">启用</button>
+<button type="button" id="yaeOff" aria-pressed="false">禁用</button>
+</div>
+</section>
 <section class="optimal" id="best" aria-label="推荐方案"></section>
 <div class="recalc" id="recalc" role="status" hidden></div>
 <section class="panel alt" id="compare">
@@ -44,7 +48,7 @@
 </div>
 </div>
 <div id="announce" role="status" class="sr"></div>
-<div class="fine">同金数按全队秒伤排序。快算是估计值，接近的名次可能互换。展开配装可逐组精算武器。<button class="text clear" data-help>数据与假设</button></div>
+<div class="fine">快算按预估秒伤排序，结果接近时可精算核对。<button class="text clear" data-help>数据与假设</button></div>
 
 <dialog id="gearDialog" aria-labelledby="gearTitle">
 <div class="line"><h2 id="gearTitle">下位武器候选</h2><button class="x" onclick="this.closest('dialog').close()" aria-label="关闭候选清单">×</button></div>

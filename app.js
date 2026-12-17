@@ -6,7 +6,7 @@ const demo=/^#demo=(\d{1,2})$/.exec(location.hash);
 const preview=Boolean(demo&&+demo[1]<=35);
 let state=initial(preview?+demo[1]:14), page=0, result, activeRows=[];
 let backup=null;
-try {const saved=JSON.parse(localStorage.getItem(key));if(!preview&&Solver.valid(saved))state={...initial(),...saved};}catch{}
+try {const saved=JSON.parse(localStorage.getItem(key));if(!preview&&saved){const migrated={...initial(),...saved,yae:1,requireYae:false};if(Solver.valid(migrated))state=migrated;}}catch{}
 const pageSize=6;
 function save(){
  if(preview){$('status').innerHTML='示例模式　<a href="calculator.html">返回我的配置</a>';return;}
@@ -86,17 +86,20 @@ $('pool').onclick=e=>{
  state.pool=button.dataset.pool;
  state.pools={};
  $('mass').open=false;
+ $('mass').querySelector('summary').focus();
  render();
 };
 document.addEventListener('click',e=>{if(!e.target.closest('#mass'))$('mass').open=false;});
 $('mass').addEventListener('keydown',e=>{if(e.key==='Escape'){$('mass').open=false;$('mass').querySelector('summary').focus()}});
 $('lead').onchange=e=>{state.lead=+e.target.value;render()};
-$('yaeName').innerHTML=icon(Solver.yaeId)+'<b title="八重神子">神子</b>';
-$('yae').innerHTML=options(Array.from({length:7},(_,i)=>[i,i+' 命']));
-$('yae').onchange=e=>{state.yae=+e.target.value;render()};
-$('yaeRule').onchange=e=>{state.requireYae=e.target.value==='must';render()};
+$('yaeName').innerHTML=icon(Solver.yaeId)+'<b>八重神子</b><span>1 命</span><span>0 金</span>';
+function chooseYae(enabled){
+ if(state.excludeFiveRoles===!enabled)return;
+ state.excludeFiveRoles=!enabled;render();
+}
+$('yaeOn').onclick=()=>chooseYae(true);
+$('yaeOff').onclick=()=>chooseYae(false);
 $('noWeapon').onchange=e=>{state.excludeFiveWeapons=e.target.checked;render()};
-$('noRole').onchange=e=>{state.excludeFiveRoles=e.target.checked;render()};
 $('only').onchange=e=>{state.only5=e.target.checked;render()};
 $('distinct').onchange=e=>{state.distinct=e.target.checked;page=0;alternatives();save()};
 function fresh(all) {
@@ -116,13 +119,11 @@ function inputs(preserve){
  slotControls(used,n);
  $('used').textContent=used+' 金';$('left').textContent=(n>=used?n-used:'超出 '+(used-n))+' 金';
  $('left').classList.toggle('bad',used>n);
- $('yae').value=state.yae;
- $('yaeRule').value=state.requireYae?'must':'auto';
- $('noWeapon').checked=state.excludeFiveWeapons;$('noRole').checked=state.excludeFiveRoles;
- $('yae').disabled=$('yaeRule').disabled=state.excludeFiveRoles;
- $('yaeRow').classList.toggle('inactive',state.excludeFiveRoles);
- $('subNote').textContent=(state.excludeFiveRoles?'神子不参与配队。':'神子按所选命座免费入队。')+
-  (state.excludeFiveWeapons?'仅用三星、四星替代武器，计金专武仍可用。':'下位武器含已有精 1 五星，按全队秒伤择优。');
+ $('noWeapon').checked=state.excludeFiveWeapons;
+ $('yaeOn').setAttribute('aria-pressed',String(!state.excludeFiveRoles));
+ $('yaeOff').setAttribute('aria-pressed',String(state.excludeFiveRoles));
+ $('yaeCard').classList.toggle('inactive',state.excludeFiveRoles);
+ $('mass').querySelector('summary').firstChild.nodeValue=n<=used?'默认选池 ':'批量选池 ';
  $('only').checked=state.only5;$('lead').value=state.lead;$('distinct').checked=state.distinct;
  state.units.forEach((u,i)=>{
    $('c'+i).value=u.c;$('r'+i).value=u.r;$('rule'+i).value=u.rule;
@@ -133,7 +134,7 @@ function inputs(preserve){
 }
 function unmatched(){
  const {error,lower,higher}=result,g=state.budget;
- const easy=!error&&(!state.requireYae||state.excludeFiveRoles)&&g<2 && !state.only5&&(state.lead===-1||(g===1&&state.lead===0))&&
+ const easy=!error&&g<2 && !state.only5&&(state.lead===-1||(g===1&&state.lead===0))&&
     state.units.every((u,i)=>i===0?u.rule!=='out'&&u.c<g&&(u.rule!=='bench'||u.c===g-1):u.c===-1&&u.rule!=='fixed'&&u.rule!=='must');
  const ids=g?[0,8,6,5]:[9,10,8,6];
  const message=easy?(g?'米提亚 0 命搭配三位四星，暂无同口径秒伤。':'使用四星普通超导过渡，暂无同口径秒伤。'):(error||'当前收录的阵容无法在这些条件下正好用完预算。可调整金数，或检查角色上场限制。');
@@ -274,12 +275,19 @@ function whole(task){
  const collector=Ranking.collect(base,state,q.count);
  const jobs=Supplement.enumerate(equip,q.plans(),no5,collector.add);
  let count=0;
- const frame=()=>status(`全档精算　${countFmt(count)} / ${countFmt(total)} 组武器`,[['停止',()=>{
+ const progressText=()=>`全档精算　${countFmt(count)} / ${countFmt(total)} 组武器`;
+ status(progressText(),[['停止',()=>{
    halt?.();halt=null;complete(task,old);
  }]]);
- frame();
+ let lastPaint=0;
+ const progress=meter.querySelector('span');
  halt=Supplement.start(jobs,{
-   onProgress:n=>{count=n;frame()},
+   onProgress:n=>{
+     count=n;
+     if(performance.now()-lastPaint>=500||n===total){
+       progress.textContent=progressText();lastPaint=performance.now();
+     }
+   },
    onComplete:()=>{halt=null;const done=collector.finish();done.results[0].rankedExact=true;complete(task,done,true)},
    onError:()=>{halt=null;status('精算中断，快算结果已保留。',[['重试',()=>whole(task)]])}
  });

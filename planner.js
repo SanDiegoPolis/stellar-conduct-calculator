@@ -4,7 +4,7 @@ const Planner = (() => {
   const {limits,isFive,yaeId}=typeof module!=='undefined'&&module.exports?require('./solver'):Solver;
   function choices(slot,u,room,q,s) {
     const [id,,,,,sig]=slot;
-    if(id===yaeId)return s.excludeFiveRoles?[]:[[(s.yae??1)*10,0,0]];
+    if(id===yaeId)return s.excludeFiveRoles?[]:[[10,0,0]];
     if(id>=5)return [[60,0,0]];
     if(u.rule==='out')return [];
     if(u.rule==='bench'||u.rule==='fixed') {
@@ -31,7 +31,7 @@ const Planner = (() => {
     const forced=s.units.map((u,i)=>['must','fixed'].includes(u.rule)?i:-1).filter(i=>i>=0);
     for(let ti=0;ti<templates.teams.length;ti++){
       const {slots}=templates.teams[ti], ids=slots.map(slot=>slot[0]);
-      if(s.requireYae&&!s.excludeFiveRoles&&!ids.includes(yaeId)||s.lead!==-1&&ids[0]!==s.lead||s.only5&&ids.some(id=>!isFive(id))||forced.some(id=>!ids.includes(id)))continue;
+      if(s.lead!==-1&&ids[0]!==s.lead||s.only5&&ids.some(id=>!isFive(id))||forced.some(id=>!ids.includes(id)))continue;
       const sets=slots.map(slot=>choices(slot,s.units[slot[0]],room,q,s));
       if(sets.some(o=>!o.length))continue;
       // Count by both remaining cost and weapon copies. An unrestricted slot

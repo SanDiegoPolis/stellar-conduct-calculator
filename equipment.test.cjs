@@ -30,21 +30,32 @@ assert.match(await L('best').innerText(),/神乐之真意/);assert.equal(await t
 await shot('yaeMain');
 await L('noWeapon').check();assert.equal(await score(),'71.37');assert.doesNotMatch(await L('best').innerText(),/神乐之真意/);
 await L('openGear').click();assert.equal(await page.locator('#gearList .star5').count(),0);await page.keyboard.press('Escape');
-await Ls('yaeRule','must');assert.equal(await score(),'70.58');
-await L('noRole').check();assert.equal(await score(),'71.37');assert.ok(await L('yae').isDisabled());
-await L('noWeapon').uncheck();assert.equal(await score(),'71.37');assert.equal(await page.locator('.mini').filter({hasText:'神子'}).count(),0);
-await L('noRole').uncheck();assert.equal(await score(),'72.24');
+await L('yaeOff').click();assert.equal(await score(),'71.37');
+assert.equal(await L('yaeOff').getAttribute('aria-pressed'),'true');
+await L('noWeapon').uncheck();assert.equal(await score(),'71.37');
+assert.equal(await page.locator('.mini').filter({hasText:'神子'}).count(),0);
+await page.reload();await settle();assert.equal(await L('yaeOff').getAttribute('aria-pressed'),'true');
+await L('yaeOn').click();assert.equal(await score(),'72.24');
 await L('only').check();assert.equal(await score(),'72.24');
-for(const i of [0,1,2,3,4,5,6]){
- await Ls('yae',i);assert.equal(await txt('#used'),'11 金');
- assert.ok((await L('best').textContent()).includes('神子 '+i+'命'));
+assert.equal(await page.locator('#settings #yaeRow,#settings #yae,#yaeRule,#subNote,#noRole').count(),0);
+assert.equal(await page.locator('#units .char').count(),5);
+assert.equal(await L('yaeCard').locator('button').count(),2);
+assert.match(await L('yaeCard').innerText(),/1 命/);
+await L('only').uncheck();
+const legacy=await page.evaluate(()=>{const key='stellar-73-account-v1';const old=JSON.parse(localStorage.getItem(key));old.yae=6;old.requireYae=true;localStorage.setItem(key,JSON.stringify(old));return old.budget});
+await page.reload();await settle();assert.equal(+await L('gold').inputValue(),legacy);
+assert.equal(await score(),'72.24');assert.match(await L('best').innerText(),/神子\s*1命/);
+assert.equal(await page.locator('#yaeCard select').count(),0);
+for(const width of [320,360,390,856,1280]){
+ await page.setViewportSize({width,height:850});
+ const only=await L('only').boundingBox(), ex=await L('noWeapon').boundingBox();
+ assert.ok(Math.abs(only.x-ex.x)<2&&ex.y>only.y&&ex.y-only.y<65);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 }
-await page.reload();await settle();assert.equal(await L('yae').inputValue(),'6');
-await Ls('yae',1);await Ls('yaeRule','auto');await L('only').uncheck();
 await page.setViewportSize({width:390,height:850});await shot('yaePhone');
 await L('openGear').click();assert.ok((await page.locator('#gearList .star5').count())>0);await shot('yaeList');await page.keyboard.press('Escape');
 await page.setViewportSize({width:1440,height:900});
-await L('noRole').check();await L('noWeapon').check();
+await L('yaeOff').click();await L('noWeapon').check();
 await choose(0,2,1,'fixed');await choose(1,2,0,'fixed');await choose(2,0,1,'fixed');await choose(3,0,1,'fixed');await choose(4,-1,0,'out');
 await gold(11);await Ls('lead',0);await settle();
 console.log('fixed',await L('best').innerText(),await L('recalc').innerText());
