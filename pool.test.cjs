@@ -21,7 +21,7 @@ const choose=async (i,c,r,rule)=>{await Ls('c'+i,c);await Ls('r'+i,r);await Ls('
 await page.goto(base+'calculator.html');
 await gold(11);await choose(0,2,0,'must');for(let i=1;i<=3;i++)await choose(i,0,0,'owned');await choose(4,2,1,'must');
 const expect=async x=>assert.equal(await txt('#best .num'),x);
-const pool=async mode=>page.locator('[data-pool="'+mode+'"]').click();
+const pool=async mode=>{await page.locator('#mass summary').click();await page.locator('[data-pool="'+mode+'"]').click()};
 const chosen=()=>page.locator('#pool [aria-pressed="true"]').getAttribute('data-pool');
 const fit=async()=>{const ext=await page.evaluate(()=>[document.documentElement.scrollWidth-innerWidth, ...Array.from(document.querySelectorAll('#pool button')).map(n=>n.scrollWidth-n.clientWidth)]);assert.ok(ext.every(x=>x<2),'overflows '+ext)};
 await expect('51.92');assert.equal(await chosen(),'all');

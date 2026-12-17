@@ -26,7 +26,8 @@ const Supplement=(()=>{
  function prepare(input,base){
    if(base.error||input.budget<2)return null;
    const q=Planner.planQuery(CATALOG,input);
-   if(!q.count)return null;
+   // An enlarged simulation cache should not replace already complete table rankings.
+   if(!q.count||q.count===base.results.length)return null;
    if(q.count<=warm.size && q.count<=3000){
      const ready=[];
      for(const plan of q.plans()){

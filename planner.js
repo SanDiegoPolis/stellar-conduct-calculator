@@ -1,21 +1,23 @@
 'use strict';
 // Use an independent team catalogue to enumerate exact investments before looking at DPS.
 const Planner = (() => {
-  const permits=(typeof module!=='undefined'&&module.exports?require('./solver'):Solver).permits;
-  function choices(slot,u,room,mode) {
+  const limits=(typeof module!=='undefined'&&module.exports?require('./solver'):Solver).limits;
+  function choices(slot,u,room,q) {
     const [id,,,,,sig]=slot;
-    if(id>=5)return [[60,0]];
+    if(id>=5)return [[60,0,0]];
     if(u.rule==='out')return [];
     if(u.rule==='bench'||u.rule==='fixed') {
       if(u.c<0||(!sig&&u.r))return [];
-      return [[u.c*10+u.r,0]];
+      return [[u.c*10+u.r,0,0]];
     }
     const codes=[];
     for(let c=Math.max(0,u.c);c<=6&&c-u.c<=room;c++){
       // Spare weapons still count even if the owner uses a free alternative.
-      if(permits(mode,u,c,0))codes.push([10*c,c-u.c]);
+      if(c-u.c>room-q.weapon)break;
+      codes.push([10*c,c-u.c,0]);
       if(sig)for(let r=Math.max(1,u.r);r<=5&&c-u.c+r-u.r<=room;r++){
-        if(permits(mode,u,c,r))codes.push([10*c+r,c-u.c+r-u.r]);
+        if(r-u.r>room-q.character)break;
+        codes.push([10*c+r,c-u.c+r-u.r,r-u.r]);
       }
     }
     return codes;
@@ -24,32 +26,44 @@ const Planner = (() => {
     const spent=s.units.reduce((a,u)=>a+u.c+1+u.r,0);
     const room=s.budget-spent, pool=[];
     if(room<0 || s.budget<2)return {count:0,plans:function*(){}};
+    const q=limits(s,spent),maxW=room-q.character;
     const forced=s.units.map((u,i)=>['must','fixed'].includes(u.rule)?i:-1).filter(i=>i>=0);
     for(let ti=0;ti<templates.teams.length;ti++){
       const {slots}=templates.teams[ti], ids=slots.map(slot=>slot[0]);
       if(s.lead!==-1&&ids[0]!==s.lead||s.only5&&ids.some(id=>id>=5)||forced.some(id=>!ids.includes(id)))continue;
-      const sets=slots.map(slot=>choices(slot,s.units[slot[0]],room,s.pool));
+      const sets=slots.map(slot=>choices(slot,s.units[slot[0]],room,q));
       if(sets.some(o=>!o.length))continue;
-      // Suffix counts let us skip branches that cannot spend the remaining gold.
-      const ways=Array.from({length:5},()=>Array(room+1).fill(0));
-      ways[4][0]=1;
-      for(let i=3;i>=0;i--)for(const [,p] of sets[i]){
-        for(let rem=p;rem<=room;rem++)ways[i][rem]+=ways[i+1][rem-p];
+      // Count by both remaining cost and weapon copies. An unrestricted slot
+      // is a choice of pool, not a second occurrence of the same loadout.
+      const ways=Array.from({length:5},()=>Array.from({length:room+1},()=>new Float64Array(maxW+1)));
+      ways[4][0][0]=1;
+      for(let i=3;i>=0;i--)for(const [,p,w] of sets[i]){
+        for(let rem=p;rem<=room;rem++){
+          const out=ways[i][rem],next=ways[i+1][rem-p];
+          for(let k=w;k<=Math.min(maxW,rem-p+w);k++)out[k]+=next[k-w];
+        }
       }
-      if(ways[0][room])pool.push({ti,sets,ways});
+      function countAt(i,left,usedW){
+        let count=0;
+        const freq=ways[i][left];
+        for(let k=Math.max(0,q.weapon-usedW);k<=Math.min(left,maxW-usedW);k++)count+=freq[k];
+        return count;
+      }
+      const count=countAt(0,room,0);
+      if(count)pool.push({ti,sets,countAt,count});
     }
     function* plans(){
-      for(const {ti,sets,ways} of pool){
-        function* visit(i,left,prefix){
+      for(const {ti,sets,countAt} of pool){
+        function* visit(i,left,usedW,prefix){
           if(i===4){yield prefix;return;}
-          for(const [v,p] of sets[i])if(p<=left&&ways[i+1][left-p]){
-            yield* visit(i+1,left-p,[...prefix,v]);
+          for(const [v,p,w] of sets[i])if(p<=left&&countAt(i+1,left-p,usedW+w)){
+            yield* visit(i+1,left-p,usedW+w,[...prefix,v]);
           }
         }
-        yield* visit(0,room,[ti]);
+        yield* visit(0,room,0,[ti]);
       }
     }
-    return {count:pool.reduce((n,a)=>n+a.ways[0][room],0),plans};
+    return {count:pool.reduce((n,a)=>n+a.count,0),plans};
   }
   function enumerate(templates,s){return [...planQuery(templates,s).plans()];}
   function job(templates,plan){

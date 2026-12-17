@@ -145,12 +145,29 @@ dialog::backdrop{background:#12133180;backdrop-filter:blur(4px)}dialog h2{font-s
 .upgrade+.sunk{color:#d1cfef;font-size:12px}
 @media(max-width:600px){.recalc:not([hidden]){font-size:12px}.upgrade{font-size:13px}}
 
-.pool-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:1px 0 13px}
-.pool-row>b{font-size:14px;white-space:nowrap}
-#pool{display:grid;grid-template-columns:.76fr 1fr 1fr;gap:2px;width:74%;background:#f1f1fa;padding:3px;border-radius:11px}
-#pool button{color:var(--muted);min-height:32px;white-space:nowrap;font-size:13px;font-weight:550;border-radius:8px}
-#pool button:hover{color:var(--accent);background:#eae8fa}
-#pool button[aria-pressed=true]{background:var(--accent);color:#fff;box-shadow:0 2px 5px #40328e29}
-#pool-hint{font-size:12px;color:var(--muted);margin-top:8px}
-@media(max-width:600px){.pool-row{gap:6px;margin:1px 0 9px}.pool-row>b{font-size:13px}#pool{width:78%}#pool button{font-size:12px}}
-@media(min-width:1000px) and (max-height:925px){#settings{position:static}}
+.pool-tools{display:flex;align-items:center;gap:14px}
+#mass{position:relative;font-weight:550}
+#mass>summary{display:flex;align-items:center;gap:4px}
+#pool{position:absolute;top:calc(100% + 7px);right:-5px;display:grid;z-index:5;min-width:122px;border-radius:12px;background:white;padding:5px;border:1px solid var(--line);box-shadow:0 7px 20px #2c275824}
+#pool button{font-size:13px;padding:8px 12px;text-align:left;border-radius:8px}
+#pool button:hover,#pool button[aria-pressed=true]{background:#efecff;color:var(--accent);font-weight:650}
+#slots:not([hidden]){display:grid;grid-template-columns:repeat(auto-fill,minmax(111px,1fr));gap:7px;margin:13px 0 7px;max-height:123px;overflow:auto;padding:2px 1px;scrollbar-width:thin;scrollbar-color:#c6c5dd transparent}
+.gold-slot{isolation:isolate;display:flex;align-items:center;position:relative;min-width:0;color:#545b75;line-height:1.1}
+.gold-slot span{position:absolute;z-index:1;left:7px;font-size:12px;font-weight:550;pointer-events:none}
+.gold-slot select{font-size:12px;font-weight:600;color:inherit;background-color:#f7f8fc;background-position:right 6px center;background-size:8px;border:1px solid #dedfea;padding:0 17px 0 3px;text-align:right;text-align-last:right}
+.gold-slot select:focus-visible{outline-offset:-2px}
+.gold-slot select option{color:var(--ink);background:white}
+.gold-slot[data-mode=character]{color:#5542bb}
+.gold-slot[data-mode=character] select{background-color:#f0edff;border-color:#c9c1ff}
+.gold-slot[data-mode=weapon]{color:#126a73}
+.gold-slot[data-mode=weapon] select{background-color:#eaf7f6;border-color:#acdbd9}
+#pool-hint{font-size:12px;color:var(--muted);margin-top:6px}
+#slots[hidden]+#pool-hint{margin-top:12px}
+.conditions .legend{margin-top:12px}
+.itinerary{margin-top:11px;font-size:13px}
+.itinerary ol{list-style:none;margin:6px 0 0;padding:0;max-height:210px;overflow:auto}
+.itinerary li{display:grid;grid-template-columns:68px 66px 1fr;padding:5px 0;border-top:1px solid #9696b32f}
+.itinerary li span{opacity:.88}
+.itinerary strong{font-weight:550}
+@media(max-width:600px){.pool-tools{gap:10px}.pool-tools .clear{font-size:12px}#slots:not([hidden]){gap:6px;margin-top:10px;max-height:116px}.itinerary{font-size:12px}.itinerary li{grid-template-columns:57px 54px 1fr}}
+@media(min-width:1000px) and (max-height:980px){#settings{position:static}}

@@ -37,10 +37,16 @@ test('Exact account budget, retained weapons, benched investments, four-star and
  s.units[4].rule='fixed';assert.ok(run(s).results.every(row=>row.members[0].r===1&&row.members[0].c===2));
  s.units[0].rule='fixed';assert.ok(run(s).results.every(row=>row.members.find(x=>x.id===0).r===0));
 });
-test('All warmed plans have matching template IDs and scores at 10, 11, 12 gold',()=>{
+test('All warmed plans have matching template IDs and scores for both account fixtures',()=>{
  const keys=[];
  for(const [g,n,dps] of [[10,20,474468],[11,110,519168],[12,372,627903]]){
    const s=setup(g);const found=run(s);
+   assert.equal(found.results.length,n);assert.equal(found.results[0].dps,dps);
+   keys.push(...P.enumerate(m,s).map(p=>p.join('/')));
+ }
+ for(const [g,n,dps] of [[11,38,613901],[12,207,695337],[13,695,784165]]){
+   const s=S.initial(g);s.units=[2,2,0,0,2].map(c=>({c,r:0,rule:'owned'}));
+   const found=run(s);
    assert.equal(found.results.length,n);assert.equal(found.results[0].dps,dps);
    keys.push(...P.enumerate(m,s).map(p=>p.join('/')));
  }

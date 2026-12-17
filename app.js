@@ -47,17 +47,53 @@ $('units').onchange=e=>{
  }else{u.r=+v;if(u.r>0)u.c=Math.max(0,u.c)}
  render();
 };
+const poolOptions=options([['all','不限'],['character','角色池'],['weapon','武器池']]);
+function slotControls(used,n){
+ const list=$('slots'),limit=Solver.limits(state,used);
+ const key=used+'-'+n;
+ if(list.dataset.bounds!==key){
+   list.dataset.bounds=key;
+   list.innerHTML=Array.from({length:Math.max(0,n-used)},(_,i)=>{
+     const g=used+i+1;
+     return `<label class="gold-slot"><span>第${g}金</span><select id="slot-${g}" aria-label="第${g}金卡池" data-gold="${g}">${poolOptions}</select></label>`;
+   }).join('');
+ }
+ for(const el of list.querySelectorAll('select')){
+   el.value=Solver.poolAt(state,+el.dataset.gold);
+   el.parentElement.dataset.mode=el.value;
+ }
+ list.hidden=n<=used;
+ const tip=$('pool-hint');
+ tip.hidden=n<used;
+ if(n===used)tip.textContent='预算已全部计入。增加总金数后，可逐金指定卡池。';
+ else if(n>used)tip.textContent='新增 '+(n-used)+' 金　'+
+   [['character','角色池'],['weapon','武器池'],['all','不限']].filter(([p])=>limit[p]).map(([p,name])=>name+' '+limit[p]+' 金').join('，');
+ for(const b of $('pool').querySelectorAll('[data-pool]')){
+   b.setAttribute('aria-pressed',String(n>used?limit[b.dataset.pool]===n-used:b.dataset.pool===state.pool));
+ }
+}
+$('slots').onchange=e=>{
+ const el=e.target,g=+el.dataset.gold;
+ if(!Number.isInteger(g)||g<=result.spent||g>state.budget)return;
+ if(el.value===state.pool)delete state.pools[g];else state.pools[g]=el.value;
+ render();
+};
 $('pool').onclick=e=>{
  const button=e.target.closest('button[data-pool]');
- if(!button||button.dataset.pool===state.pool)return;
- state.pool=button.dataset.pool;render();
+ if(!button)return;
+ state.pool=button.dataset.pool;
+ state.pools={};
+ $('mass').open=false;
+ render();
 };
+document.addEventListener('click',e=>{if(!e.target.closest('#mass'))$('mass').open=false;});
+$('mass').addEventListener('keydown',e=>{if(e.key==='Escape'){$('mass').open=false;$('mass').querySelector('summary').focus()}});
 $('lead').onchange=e=>{state.lead=+e.target.value;render()};
 $('only').onchange=e=>{state.only5=e.target.checked;render()};
 $('distinct').onchange=e=>{state.distinct=e.target.checked;page=0;alternatives();save()};
 function fresh(all) {
  backup=structuredClone(state);
- state=all?initial():{...initial(state.budget),pool:state.pool};
+ state=all?initial():{...initial(state.budget),pool:state.pool,pools:{...state.pools}};
  render();
  $('status').innerHTML='<button class="text clear" id="undo">撤销重置</button>';
  $('undo').onclick=()=>{state=backup;render()};
@@ -69,12 +105,7 @@ function inputs(preserve){
  if(!preserve)$('gold').value=n;
  $('slide').value=n;$('slide').style.setProperty('--fill',n*100/35+'%');
  $('minus').disabled=n===0;$('plus').disabled=n===35;
- for(const b of $('pool').querySelectorAll('[data-pool]')){
-   b.setAttribute('aria-pressed',String(b.dataset.pool===state.pool));
- }
- const tip=$('pool-hint');
- tip.hidden=state.pool==='all';
- tip.textContent=state.pool==='weapon'?'剩余金数只能抽已有角色的专武或提升精炼，命座不变。':state.pool==='character'?'剩余金数只能抽角色本体或命座，已持有的专武仍可使用。':'';
+ slotControls(used,n);
  $('used').textContent=used+' 金';$('left').textContent=(n>=used?n-used:'超出 '+(used-n))+' 金';
  $('left').classList.toggle('bad',used>n);
  $('only').checked=state.only5;$('lead').value=state.lead;$('distinct').checked=state.distinct;
@@ -91,8 +122,9 @@ function unmatched(){
     state.units.every((u,i)=>i===0?u.rule!=='out'&&u.c<g&&(u.rule!=='bench'||u.c===g-1):u.c===-1&&u.rule!=='fixed'&&u.rule!=='must');
  const ids=g?[0,8,6,5]:[9,10,8,6];
  const message=easy?(g?'米提亚 0 命搭配三位四星，暂无同口径秒伤。':'使用四星普通超导过渡，暂无同口径秒伤。'):(error||'当前收录的阵容无法在这些条件下正好用完预算。可调整金数，或检查角色上场限制。');
- const poolReason=g>=2&&!error&&!easy&&g>result.spent&&state.pool!=='all'?
-    (state.pool==='weapon'?'仅武器池下没有可正好花完预算的配队。请核对已持有的角色、精炼和锁定条件。':'仅角色池下没有可正好花完预算的配队。请核对命座上限和锁定条件。'):'';
+ const need=Solver.limits(state,result.spent);
+ const poolReason=g>=2&&!error&&!easy&&(need.weapon||need.character)?
+    '没有能按指定卡池正好花完预算的方案。请检查角色锁定和精炼上限，或把部分金改为「不限」。':'';
  const picks=[lower,higher].filter(k=>k!==undefined);
  const silver=state.units[1].rule==='fixed'&&state.units[1].r>0;
  return `${glow()}<div class="empty"><h2>${easy?g+' 金过渡建议':error?'请检查配置':'暂无匹配方案'}</h2>
@@ -219,7 +251,7 @@ function render(preserve=false){
    return;
  }
  if(!base.results.length)launch();
- else if((base.spent||state.pool!=='all'||state.lead>=0||state.only5||state.units.some(u=>u.rule!=='owned'))&&query.count>base.results.length){
+ else if((base.spent||state.pool!=='all'||Object.keys(state.pools).length||state.lead>=0||state.only5||state.units.some(u=>u.rule!=='owned'))&&query.count>base.results.length){
    status(`预录表有 ${base.results.length} 套，符合条件的配置共 ${query.count.toLocaleString('zh-CN')} 套。${query.count>1000?'复算耗时较长，可先增加限制。':''}`,'全部复算',launch);
  }
 }

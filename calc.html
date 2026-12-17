@@ -6,17 +6,21 @@
 <div class="stepper"><button id="minus" aria-label="减少一金">−</button><input id="gold" type="number" inputmode="numeric" min="0" max="35" step="1" value="14"><button id="plus" aria-label="增加一金">+</button></div></div>
 <input aria-label="调整总金数" id="slide" type="range" min="0" max="35" step="1" value="14">
 <div id="ticks" class="line"></div>
-<div class="pool-row"><b id="pool-label">新增投入</b>
-<div id="pool" role="group" aria-labelledby="pool-label">
-<button type="button" data-pool="all" aria-pressed="true">不限</button>
-<button type="button" data-pool="character" aria-pressed="false">仅角色池</button>
-<button type="button" data-pool="weapon" aria-pressed="false">仅武器池</button>
-</div></div>
 <div class="summary"><div>已计入 <strong id="used"></strong></div><i></i><div>还可投入 <strong id="left"></strong></div><a class="quick" href="#output" id="quick"></a></div>
-<p id="pool-hint" hidden></p>
+
 </div>
 <div class="conditions">
-<div class="line"><h2>角色配置</h2><button class="text clear" id="clear">清空配置</button></div>
+<div class="line"><h2>角色配置</h2>
+<div class="pool-tools">
+<details id="mass"><summary class="clear">批量选池 <span class="chev">⌄</span></summary>
+<div id="pool" role="group" aria-label="批量设置新增投入">
+<button type="button" data-pool="all">全部不限</button>
+<button type="button" data-pool="character">仅角色池</button>
+<button type="button" data-pool="weapon">仅武器池</button>
+</div></details>
+<button class="text clear" id="clear">清空配置</button></div></div>
+<div id="slots" role="group" aria-label="逐金指定新增投入的卡池"></div>
+<p id="pool-hint" hidden></p>
 <div class="legend fields"><span>角色</span><span>命座</span><span>专武</span><span>条件</span></div>
 <div id="units"></div>
 <p class="hint">「已有」允许加抽。「锁定上场」和「锁定可替补」均固定配置，替补时已投入的金不会退回。</p>
