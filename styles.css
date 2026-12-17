@@ -137,3 +137,10 @@ dialog::backdrop{background:#12133180;backdrop-filter:blur(4px)}dialog h2{font-s
 @media(max-width:610px){.score{min-width:62px}.person,.char .person{gap:3px}.metric{gap:7px}.estimate{font-size:10px}}
 @media(max-width:365px){.char .avatar{display:none}.fields{grid-template-columns:.8fr 1fr .76fr 1.29fr}.char select,.char select:last-child{font-size:11px;padding-inline:4px 12px;background-position:right 3px center}.score b{font-size:12px}.score{min-width:54px}.estimate{max-width:85px}}
 @media(min-width:1000px) and (max-height:840px){#settings{position:static}}
+
+.recalc:not([hidden]){display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:13px 6px 0;font-size:13px;color:var(--muted)}
+.recalc button{font-weight:600;white-space:nowrap}
+.upgrade{margin:14px auto 0;padding:8px 14px;border-radius:10px;background:#ffffff14;color:#eeebff;text-align:center;font-size:14px}
+.upgrade b{color:#ffe9af}
+.upgrade+.sunk{color:#d1cfef;font-size:12px}
+@media(max-width:600px){.recalc:not([hidden]){font-size:12px}.upgrade{font-size:13px}}

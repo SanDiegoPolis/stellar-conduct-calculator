@@ -1,5 +1,7 @@
 """Create a pair of portable HTML files; no runtime fetch, package manager or server."""
 import base64
+import gzip
+import hashlib
 from pathlib import Path
 import json
 
@@ -8,6 +10,17 @@ def read(name):
 
 def script_data(obj):
     return json.dumps(obj,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')
+
+def offline():
+    # Local-only client cache, kept out of source control. Never embed a HAR directly.
+    runtime=Path('.cache/engine.gz')
+    if not runtime.exists():
+        print('Offline runner not available; using the bundled static and simulated records.')
+        return ''
+    engine=gzip.decompress(runtime.read_bytes())
+    if hashlib.sha256(engine).hexdigest()!='f52ac56a836c57641fdfd8211755d6bae4483993ee72eafd31234239ba9a7c7c':
+        raise ValueError('Unexpected engine version')
+    return base64.b64encode(gzip.compress(engine+b';\n'+Path('worker.js').read_bytes(),mtime=0)).decode('ascii')
 
 def build():
     data=json.loads(read('data.json'))
@@ -25,7 +38,9 @@ def build():
                 'MAIN':read('show.html' if home else 'calc.html'),'CSS':read('styles.css'),
                 'ENGINE':read('solver.js'),'IMAGES':script_data(images),
                 'DATA':script_data(demo if home else data),
-                'COMMON':read('common.js'),'APP':read('site.js' if home else 'app.js')}
+                'COMMON':read('common.js'),'APP':read('site.js' if home else 'app.js'),
+                'EXTRA':'' if home else read('planner.js')+'\nconst CATALOG='+script_data(json.loads(read('templates.json')))+';\nconst PRECALC='+script_data(json.loads(read('simulations.json')))+';\n'+read('supplement.js'),
+                'LOCAL_LIB':'' if home else offline()}
         page=read('layout.html')
         for k,v in values.items():page=page.replace('@@'+k+'@@',v)
         assert '@@' not in page

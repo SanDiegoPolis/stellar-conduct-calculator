@@ -79,7 +79,7 @@ function unmatched(){
  const easy=!error&&g<2 && !state.only5&&(state.lead===-1||(g===1&&state.lead===0))&&
     state.units.every((u,i)=>i===0?u.rule!=='out'&&u.c<g&&(u.rule!=='bench'||u.c===g-1):u.c===-1&&u.rule!=='fixed'&&u.rule!=='must');
  const ids=g?[0,8,6,5]:[9,10,8,6];
- const message=easy?(g?'米提亚 0 命搭配三位四星，暂无同口径秒伤。':'使用四星普通超导过渡，暂无同口径秒伤。'):(error||'当前条件没有同金数记录。可以调整预算，或将「锁定上场」改成「必上」允许加抽。');
+ const message=easy?(g?'米提亚 0 命搭配三位四星，暂无同口径秒伤。':'使用四星普通超导过渡，暂无同口径秒伤。'):(error||'当前收录的阵容无法在这些条件下正好用完预算。可调整金数，或检查角色上场限制。');
  const picks=[lower,higher].filter(k=>k!==undefined);
  const silver=state.units[1].rule==='fixed'&&state.units[1].r>0;
  return `${glow()}<div class="empty"><h2>${easy?g+' 金过渡建议':error?'请检查配置':'暂无匹配方案'}</h2>
@@ -116,7 +116,7 @@ function alternatives(){
      <div class="minis">${r.members.map(m=>`<div class="mini">${icon(m.id)}<div><b>${names[m.id]}</b><span>${conf(m)}</span></div></div>`).join('')}</div>
      <div class="score"><b>${r.estimated?'≈':''}${fmt(r.dps)} <small>万/秒</small></b><span>${drop===0?'并列':drop<.01?'低于 0.01%':'−'+drop.toFixed(2)+'%'}</span></div>
      <span class="chev">⌄</span>
-   </summary><div class="diff">与首选相比，${deltas(r,top)}。${r.estimated?'秒伤按换装前后的比例估算。':''}${r.axis?'木偶采用'+axis(r)+'。':''}</div>
+   </summary><div class="diff">与首选相比，${deltas(r,top)}。${r.simulated?'按同一套词条规则本地复算。':r.estimated?'秒伤按换装前后的比例估算。':''}${r.axis?'木偶采用'+axis(r)+'。':''}</div>
    ${details(r,state,true)}</details>`;
  }).join('');
  $('pages').innerHTML=pages>1?`<button data-page="${page-1}" ${!page?'disabled':''}>上一页</button>
@@ -137,16 +137,77 @@ document.addEventListener('click',e=>{
  if(btn.dataset.budget!==undefined)setBudget(+btn.dataset.budget);
  if(btn.dataset.page!==undefined)toPage(+btn.dataset.page);
 });
-function render(preserve=false) {
- page=0;
- result=solve(data,state);inputs(preserve);
+let halt=null;
+let lastKey='';
+function display(preserve=false){
+ page=0;inputs(preserve);
  const rows=result.results,top=rows[0],g=state.budget;
  $('quick').textContent=top?(top.estimated?'≈':'')+fmt(top.dps)+' 万/秒 ↓':(result.error?'检查条件 ↓':g<2?'过渡建议 ↓':'查看提示 ↓');
  const expanded=$('best').querySelector('details')?.open;
+ const change=top?changes(top,state):null;
+ const next=top&&g-result.spent===1?change.added.map(p=>p.replace(/\s\+1$/,'')).join('、'):'';
  $('best').innerHTML=top?resultTitle(top,g,rows.length)+lineup(top)+
-   (top.gold<g?`<div class="sunk">上场配置 ${top.gold} 金，另有 ${g-top.gold} 金已投入未使用</div>`:'')+
+   (next?`<div class="upgrade">第 ${g} 金建议　<b>${next}</b></div>`:'')+
+   (top.gold<g?`<div class="sunk">上场配置 ${top.gold} 金，另有 ${g-top.gold} 金已投入未使用${change.stored.length===1?'（'+change.stored[0].replace(/ \d+ 金$/,'')+'）':''}</div>`:'')+
    details(top,state,expanded):unmatched();
  $('announce').textContent=top?`${g} 金，${top.members.map(nice).join('，')}，全队秒伤 ${fmt(top.dps)} 万`:(result.error||'缺少同金数记录');
- alternatives();save();
+ alternatives();
+}
+function render(preserve=false){
+ const fingerprint=JSON.stringify({...state,distinct:false});
+ if(fingerprint===lastKey&&halt){inputs(preserve);return}
+ if(halt)halt();halt=null;
+ lastKey=fingerprint;
+ const base=solve(data,state);
+ result=base;save();
+ const query=Supplement.prepare(state,base);
+ const bar=$('recalc');
+ bar.hidden=true;bar.innerHTML='';
+ function status(text,action,handler){
+   bar.hidden=false;bar.innerHTML=`<span>${text}</span>${action?'<button class="text clear">'+action+'</button>':''}`;
+   if(action)bar.querySelector('button').onclick=handler;
+ }
+ function apply(rows){
+   halt=null;
+   const done=solve(rows,state);
+   if(done.results.length!==query.count){failed();return}
+   result={...base,results:done.results,different:done.different};
+   display(preserve);
+   status(`本地复算 · ${query.count} 套配置，${done.different.length} 支队伍`,'计算口径',()=>$('guide').showModal());
+ }
+ function message(title,description){
+   $('best').innerHTML=`${glow()}<div class="empty"><h2>${title}</h2><p>${description}</p></div>`;
+   $('compare').hidden=true;$('quick').textContent=title+' ↓';$('announce').textContent=title;
+ }
+ function failed(){
+   halt=null;
+   const txt='尚未完成复算，未放宽任何条件。';
+   if(!base.results.length)message('复算未完成',txt);
+   status('本地复算失败，请使用新版 Edge 或 Chrome。','重试',launch);
+ }
+ function launch(){
+   const running=()=>status(`正在复算 <b id="progress">0</b> / ${query.count} 套`,'停止',()=>{
+     if(halt)halt();halt=null;
+     if(!base.results.length)message('已停止复算','预算和角色配置均已保留。');
+     status('尚未完成全部方案的比较。','继续复算',launch);
+   });
+   if(!base.results.length)message('正在复算','已找到满足条件的配队，正在按同一口径计算秒伤。');
+   running();
+   halt=Supplement.start(query,{
+     onProgress:n=>{$('progress').textContent=n},
+     onComplete:apply,onError:failed
+   });
+ }
+ if(query?.ready){apply(query.ready);return}
+ display(preserve);
+ if(!query)return;
+ if(!Supplement.available){
+   if(!base.results.length)message('缺少离线计算模块',`有 ${query.count} 个合法配置。请用完整的本地版本和新版浏览器打开。`);
+   return;
+ }
+ if(!base.results.length)launch();
+ else if((base.spent||state.lead>=0||state.only5||state.units.some(u=>u.rule!=='owned'))&&query.count>base.results.length){
+   status(`预录表有 ${base.results.length} 套，符合条件的配置共 ${query.count.toLocaleString('zh-CN')} 套。${query.count>1000?'复算耗时较长，可先增加限制。':''}`,'全部复算',launch);
+ }
 }
 render();

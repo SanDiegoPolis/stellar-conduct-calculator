@@ -29,7 +29,7 @@ function details(row,state,open=false) {
 }
 function resultTitle(row,budget,count){
  return `${glow()}<div class="line winner"><h2>${titleIcon} 当前最优</h2><span>${budget} 金　 /　 ${count} 套可选</span></div>
- <div class="metric"><div><span class="num">${fmt(row.dps)}</span> <b>万 / 秒</b></div><div class="estimate">全队秒伤${row.estimated?' · 换装估算':''}${axis(row)?' · '+axis(row):''}</div></div>`;
+ <div class="metric"><div><span class="num">${fmt(row.dps)}</span> <b>万 / 秒</b></div><div class="estimate">全队秒伤${row.simulated?' · 本地复算':row.estimated?' · 换装估算':''}${axis(row)?' · '+axis(row):''}</div></div>`;
 }
 document.querySelectorAll('[data-help]').forEach(btn=>btn.onclick=()=>$('guide').showModal());
 $('guide').addEventListener('click',e=>{if(e.target===$('guide')){
