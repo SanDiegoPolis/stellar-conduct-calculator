@@ -235,3 +235,57 @@ dialog::backdrop{background:#12133180;backdrop-filter:blur(4px)}dialog h2{font-s
 }
 
 .refine{white-space:nowrap}@media(max-width:610px){.gear .refine{display:block;color:#c1bdeb}.card .gear{word-break:normal;overflow-wrap:anywhere}}
+
+.allocation{padding:11px 0 4px}.allocation .line{margin-bottom:8px;font-size:13px;color:#525974}
+.allocation .check{color:var(--accent)}
+.pool-counters{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.quota{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:7px 8px;border-radius:10px;font-size:13px;color:#5041b3;background:#f0eeff;font-weight:600;white-space:nowrap}
+.quota:last-child{background:#e8f6f6;color:#146968}
+.quota span{display:inline-flex;align-items:center;gap:1px}
+.quota button{width:26px;height:28px;border-radius:6px;background:#fff;font-size:18px;line-height:1}
+.quota input{width:32px;min-width:0;padding:0;font-size:16px;font-weight:650}
+.yae-edit{display:flex;align-items:center;gap:9px}
+#yae{width:78px}
+#yaeGear{font-size:13px;color:#5446b3;border-radius:9px;background:#f1efff;min-height:35px;padding:6px 12px;font-weight:600}
+#yaeGear:hover{background:#e7e3ff}
+#gearDialog{padding:0;width:min(565px,calc(100% - 24px));max-height:90dvh}
+#gearDialog[open]{display:flex;flex-direction:column}
+.gearHead,.gearFoot{padding:17px 22px;flex-shrink:0}
+.gearHead{padding-bottom:0}
+.tabs17{display:flex;gap:18px;border-bottom:1px solid var(--line);margin:7px 0 14px}
+.tabs17 button{padding:8px 2px;color:#697189;border-bottom:2px solid transparent;font-weight:600}
+.tabs17 button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+.gearNav select,.gearNav input{width:60%;font-size:14px}
+.gearNav input{padding:7px 10px;border:1px solid #d9dcec;border-radius:9px;width:100%}
+#gearScope{color:var(--muted);font-size:13px;margin:9px 0;line-height:1.55}
+.gearScroll{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 22px;scrollbar-width:thin}
+.gearItem,.gearHeader{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 81px 81px 50px;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.stockMode .gearHeader,.stockMode .gearItem{grid-template-columns:minmax(0,1fr) 90px 90px}
+.gearHeader{position:sticky;top:0;font-size:13px;font-weight:550;color:var(--muted);background:white;z-index:1}
+.gearItem label{display:flex;align-items:center;gap:7px;min-height:34px;cursor:pointer}
+.gearItem input{flex-shrink:0}
+.gearItem .weapon-tag{font-size:13px;line-height:1.45}
+.gearItem button{color:var(--accent);font-size:13px;border-radius:8px;background:#f1efff;min-height:32px}
+.gearItem.emptyStock label{opacity:.55}
+.gearFoot{border-top:1px solid var(--line);box-shadow:0 -3px 14px #24204f08;font-size:14px}
+.gearFoot div{display:flex;align-items:center;gap:17px}
+#gearApply{padding:9px 17px;color:#fff;border-radius:9px;background:var(--accent);font-weight:600}
+#gearDialog .warn{font-size:13px;color:#a44829;padding:10px 0}
+.gearNav [hidden]{display:none}
+@media(max-width:1150px){.quota{padding:6px}.pool-counters{gap:6px}.quota input{width:27px}.quota button{width:23px}.yae-card{flex-wrap:wrap;padding:12px 14px}.yae-edit{gap:6px}#yae{width:67px}#yaeGear{padding:6px 9px}}
+@media(max-width:1030px){.yae-edit{order:3;flex-basis:100%}#yaeGear{flex:1}.yae-card .person b{font-size:15px}.yae-card .avatar{width:30px;height:30px}}
+@media(max-width:570px){
+ .gearHead,.gearFoot{padding:14px}.gearHead{padding-bottom:0}
+ .gearScroll{padding:0 13px}.gearHeader,.gearItem{grid-template-columns:minmax(0,1fr) 58px 58px 38px;gap:5px}
+ .stockMode .gearHeader,.stockMode .gearItem{grid-template-columns:minmax(0,1fr) 65px 65px}
+ .gearItem label{gap:4px}.gearItem .weapon-tag{font-size:12px;padding:3px 4px}
+ .gearItem select{padding-left:5px;background-position:right 4px center;padding-right:12px}
+ .gearItem input{width:14px;height:14px}.gearItem button,#gearScope,.gearHeader{font-size:12px}
+ .gearFoot div{gap:12px}.quota{font-size:12px}.quota button{width:25px;height:30px}.quota input{font-size:15px}
+}
+@media(max-width:365px){.quota{padding:6px 4px;gap:2px}.quota button{width:21px}.quota input{width:24px}}
+
+#openGear{width:auto;min-width:102px;padding:0 9px}
+#gearDialog .gearNav [hidden]{display:none}
+#gearDialog .weapon-tag{overflow-wrap:anywhere}
+@media(max-width:365px){#openGear{font-size:12px;min-width:90px}}

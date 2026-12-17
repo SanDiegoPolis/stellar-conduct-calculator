@@ -6,7 +6,21 @@ const demo=/^#demo=(\d{1,2})$/.exec(location.hash);
 const preview=Boolean(demo&&+demo[1]<=35);
 let state=initial(preview?+demo[1]:14), page=0, result, activeRows=[];
 let backup=null;
-try {const saved=JSON.parse(localStorage.getItem(key));if(!preview&&saved){const migrated={...initial(),...saved,yae:1,requireYae:false};if(Solver.valid(migrated))state=migrated;}}catch{}
+try{
+ const saved=JSON.parse(localStorage.getItem(key));
+ if(!preview&&saved){
+   const next={...initial(),...saved,requireYae:false};
+   if(Solver.valid(next)){
+     const spent=next.units.reduce((n,u)=>n+cost(u),0),old=Solver.limits(next,spent);
+     if(!('split' in saved)&&old.all===0&&next.budget>spent)
+       next.split=old.character===0?{kind:'character',amount:0}:{kind:'weapon',amount:old.weapon};
+     next.pool='all';next.pools={};
+     for(const [id,v] of Object.entries(next.inventory))if(!GEAR.items[id]||!Number.isInteger(v?.count)||v.count<0||v.count>4||!Number.isInteger(v.ref)||v.ref<1||v.ref>5)delete next.inventory[id];
+     for(const [id,a] of Object.entries(next.allowed))if(!Array.isArray(a)||!a.every(w=>GEAR.pools[id]?.includes(w)))delete next.allowed[id];
+     state=next;
+   }
+ }
+}catch{}
 const pageSize=6;
 function save(){
  if(preview){$('status').innerHTML='示例模式　<a href="calculator.html">返回我的配置</a>';return;}
@@ -49,50 +63,51 @@ $('units').onchange=e=>{
  }else{u.r=+v;if(u.r>0)u.c=Math.max(0,u.c)}
  render();
 };
-const poolOptions=options([['all','不限'],['character','角色池'],['weapon','武器池']]);
-function slotControls(used,n){
- const list=$('slots'),limit=Solver.limits(state,used);
- const key=used+'-'+n;
- if(list.dataset.bounds!==key){
-   list.dataset.bounds=key;
-   list.innerHTML=Array.from({length:Math.max(0,n-used)},(_,i)=>{
-     const g=used+i+1;
-     return `<label class="gold-slot"><span>第${g}金</span><select id="slot-${g}" aria-label="第${g}金卡池" data-gold="${g}">${poolOptions}</select></label>`;
-   }).join('');
- }
- for(const el of list.querySelectorAll('select')){
-   el.value=Solver.poolAt(state,+el.dataset.gold);
-   el.parentElement.dataset.mode=el.value;
- }
- list.hidden=n<=used;
- const tip=$('pool-hint');
- tip.hidden=n<used;
- if(n===used)tip.textContent='预算已全部计入。增加总金数后，可逐金指定卡池。';
- else if(n>used)tip.textContent='新增 '+(n-used)+' 金　'+
-   [['character','角色池'],['weapon','武器池'],['all','不限']].filter(([p])=>limit[p]).map(([p,name])=>name+' '+limit[p]+' 金').join('，');
- for(const b of $('pool').querySelectorAll('[data-pool]')){
-   b.setAttribute('aria-pressed',String(n>used?limit[b.dataset.pool]===n-used:b.dataset.pool===state.pool));
+const remaining=()=>Math.max(0,state.budget-state.units.reduce((n,u)=>n+cost(u),0));
+function splitValues(){
+ const room=remaining();
+ if(state.split)return Solver.limits(state,state.budget-room);
+ const top=result?.results[0];
+ if(!top)return {character:null,weapon:null};
+ const weapon=top.members.reduce((n,m)=>n+(m.id<5?Math.max(0,m.r-state.units[m.id].r):0),0);
+ return {character:room-weapon,weapon};
+}
+function splitControls(){
+ const room=remaining(),v=splitValues();
+ $('autoSplit').checked=!state.split;
+ for(const kind of ['character','weapon']){
+   const input=$(kind+'Gold');
+   input.disabled=!room;input.max=room;input.placeholder='—';
+   if(document.activeElement!==input||input.value!==''||!room)input.value=room?(v[kind]??''):0;
+   document.querySelectorAll('[data-split="'+kind+'"]').forEach(b=>{
+     b.disabled=!room||(+b.dataset.delta<0?(v[kind]??0)<=0:v[kind]===room);
+   });
  }
 }
-$('slots').onchange=e=>{
- const el=e.target,g=+el.dataset.gold;
- if(!Number.isInteger(g)||g<=result.spent||g>state.budget)return;
- if(el.value===state.pool)delete state.pools[g];else state.pools[g]=el.value;
- render();
+function splitSet(kind,n){
+ if(!Number.isFinite(n))return;
+ const amount=Math.min(remaining(),Math.max(0,Math.round(n)));
+ state.split={kind,amount};render();
+}
+for(const kind of ['character','weapon']){
+ const input=$(kind+'Gold');
+ input.onfocus=()=>input.select();
+ input.oninput=()=>{if(input.value!==''&&input.valueAsNumber<=remaining())splitSet(kind,input.valueAsNumber)};
+ input.onchange=()=>{if(input.value!=='')splitSet(kind,input.valueAsNumber)};
+ input.onblur=splitControls;
+ input.onkeydown=e=>{if(e.key==='Enter')input.blur()};
+}
+document.querySelectorAll('[data-split]').forEach(b=>b.onclick=()=>{
+ const kind=b.dataset.split;splitSet(kind,(splitValues()[kind]??0)+Number(b.dataset.delta));
+});
+$('autoSplit').onchange=e=>{
+ if(e.target.checked){state.split=null;render()}
+ else splitSet('weapon',splitValues().weapon??0);
 };
-$('pool').onclick=e=>{
- const button=e.target.closest('button[data-pool]');
- if(!button)return;
- state.pool=button.dataset.pool;
- state.pools={};
- $('mass').open=false;
- $('mass').querySelector('summary').focus();
- render();
-};
-document.addEventListener('click',e=>{if(!e.target.closest('#mass'))$('mass').open=false;});
-$('mass').addEventListener('keydown',e=>{if(e.key==='Escape'){$('mass').open=false;$('mass').querySelector('summary').focus()}});
 $('lead').onchange=e=>{state.lead=+e.target.value;render()};
-$('yaeName').innerHTML=icon(Solver.yaeId)+'<b>八重神子</b><span>1 命</span><span>0 金</span>';
+$('yaeName').innerHTML=icon(Solver.yaeId)+'<b>八重神子</b><span>0 金</span>';
+$('yae').innerHTML=options(Array.from({length:7},(_,i)=>[i,i+' 命']));
+$('yae').onchange=e=>{state.yae=+e.target.value;render()};
 function chooseYae(enabled){
  if(state.excludeFiveRoles===!enabled)return;
  state.excludeFiveRoles=!enabled;render();
@@ -104,7 +119,7 @@ $('only').onchange=e=>{state.only5=e.target.checked;render()};
 $('distinct').onchange=e=>{state.distinct=e.target.checked;page=0;alternatives();save()};
 function fresh(all) {
  backup=structuredClone(state);
- state=all?initial():{...initial(state.budget),yae:state.yae,excludeFiveRoles:state.excludeFiveRoles,excludeFiveWeapons:state.excludeFiveWeapons,pool:state.pool,pools:{...state.pools}};
+ state=all?initial():{...initial(state.budget),yae:state.yae,excludeFiveRoles:state.excludeFiveRoles,excludeFiveWeapons:state.excludeFiveWeapons,inventory:state.inventory,allowed:state.allowed,split:state.split};
  render();
  $('status').innerHTML='<button class="text clear" id="undo">撤销重置</button>';
  $('undo').onclick=()=>{state=backup;render()};
@@ -116,14 +131,16 @@ function inputs(preserve){
  if(!preserve)$('gold').value=n;
  $('slide').value=n;$('slide').style.setProperty('--fill',n*100/35+'%');
  $('minus').disabled=n===0;$('plus').disabled=n===35;
- slotControls(used,n);
+ splitControls();
+ $('yae').value=state.yae;$('yae').disabled=$('yaeGear').disabled=state.excludeFiveRoles;
+ gearEditor.update();
  $('used').textContent=used+' 金';$('left').textContent=(n>=used?n-used:'超出 '+(used-n))+' 金';
  $('left').classList.toggle('bad',used>n);
  $('noWeapon').checked=state.excludeFiveWeapons;
  $('yaeOn').setAttribute('aria-pressed',String(!state.excludeFiveRoles));
  $('yaeOff').setAttribute('aria-pressed',String(state.excludeFiveRoles));
  $('yaeCard').classList.toggle('inactive',state.excludeFiveRoles);
- $('mass').querySelector('summary').firstChild.nodeValue=n<=used?'默认选池 ':'批量选池 ';
+
  $('only').checked=state.only5;$('lead').value=state.lead;$('distinct').checked=state.distinct;
  state.units.forEach((u,i)=>{
    $('c'+i).value=u.c;$('r'+i).value=u.r;$('rule'+i).value=u.rule;
@@ -140,7 +157,7 @@ function unmatched(){
  const message=easy?(g?'米提亚 0 命搭配三位四星，暂无同口径秒伤。':'使用四星普通超导过渡，暂无同口径秒伤。'):(error||'当前收录的阵容无法在这些条件下正好用完预算。可调整金数，或检查角色上场限制。');
  const need=Solver.limits(state,result.spent);
  const poolReason=g>=2&&!error&&!easy&&(need.weapon||need.character)?
-    '没有能按指定卡池正好花完预算的方案。请检查角色锁定和精炼上限，或把部分金改为「不限」。':'';
+    '没有能按指定卡池正好花完预算的方案。请检查角色锁定和精炼上限，或打开「自动分配」。':'';
  const picks=[lower,higher].filter(k=>k!==undefined);
  const silver=state.units[1].rule==='fixed'&&state.units[1].r>0;
  return `${glow()}<div class="empty"><h2>${easy?g+' 金过渡建议':error?'请检查配置':'暂无匹配方案'}</h2>
@@ -214,22 +231,90 @@ function display(preserve=false){
  $('announce').textContent=top?`${g} 金，${top.members.map(nice).join('，')}，全队秒伤 ${fmt(top.dps)} 万`:(result.error||'缺少同金数记录');
  alternatives();
 }
-function showWeapons(){
- const main=['米提亚 · 站场','冰神 · 站场','奥黛塔','达妮卡','木偶','瓦列里','砂糖','阿罗夏'];
- $('gearScope').textContent='按站场与后台分开选择。下位武器按已有、每队每种一把计算。'+(state.excludeFiveWeapons?'已排除五星下位武器。':'旧五星按精 1 参与。');
- $('gearList').innerHTML=['0','0s','1','1s','2','3','4','5','6','7','11'].map(k=>{
-   const id=parseInt(k);
-   if(id===11&&state.excludeFiveRoles)return '';
-   const title=k.endsWith('s')?names[id]+' · 后台':main[id]||names[id];
-   const list=equip.pools[k].filter(w=>!state.excludeFiveWeapons||equip.items[w][1]<5);
-   return `<div class="catalog-line"><b>${title}</b><div>${list.map(w=>{
-      const [name,star,r]=equip.items[w];
-      return `<span class="weapon-tag star${star}">${name} 精${r}</span>`
-   }).join('')}</div></div>`;
- }).join('');
- $('gearDialog').showModal();
-}
-$('openGear').onclick=showWeapons;
+const gearEditor=(()=>{
+ const roles=['0','0s','1','1s','2','3','4','5','6','7','11'];
+ const title=k=>names[parseInt(k)]+(k.endsWith('s')?'（后台）':k==='0'||k==='1'?'（站场）':'');
+ const dialog=$('gearDialog'),list=$('gearList');
+ let draft,role='0',inventory=false;
+ const item=(s,id)=>s.inventory[id]||{count:1,ref:GEAR.items[id][2]};
+ const enabled=(s,k)=>s.allowed[k]||GEAR.pools[k];
+ const excluded=id=>state.excludeFiveWeapons&&GEAR.items[id][1]===5;
+ function update(){
+   const active=enabled(state,'11').filter(id=>!excluded(id)&&item(state,id).count);
+   const text=!active.length?'无可用武器':active.length===1?GEAR.items[active[0]][0]+' 精'+item(state,active[0]).ref:'自动择优';
+   $('yaeGear').textContent='武器　'+text;
+   $('yaeGear').title='八重神子武器 · '+text;
+   $('openGear').textContent=Object.keys(state.inventory).length||Object.keys(state.allowed).length?'下位武器 · 已改':'下位武器设置';
+ }
+ function setAllowed(ids){
+   if(ids.length===GEAR.pools[role].length)delete draft.allowed[role];
+   else draft.allowed[role]=ids;
+ }
+ function draw(){
+   const search=$('weaponSearch').value.trim().toLowerCase();
+   $('byWeapon').setAttribute('aria-pressed',String(inventory));$('byRole').setAttribute('aria-pressed',String(!inventory));
+   $('owner').hidden=inventory;$('weaponSearch').hidden=!inventory;$('allowAll').hidden=inventory;
+   $('owner').value=role;
+   const pool=inventory?Object.keys(GEAR.items).map(Number):GEAR.pools[role];
+   const visible=pool.filter(w=>!excluded(w)&&(!inventory||GEAR.items[w][0].toLowerCase().includes(search)));
+   const selected=enabled(draft,role);
+   $('gearScope').textContent=(inventory?'数量设为 0 即不使用。同名武器共用精炼等级。':'勾选多把自动择优，点「仅用」指定一把。数量和精炼全队共用。')+(state.excludeFiveWeapons?'已隐藏五星下位武器。':'');
+   list.innerHTML=`<div class="gearTable ${inventory?'stockMode':''}"><div class="gearHeader"><span>${inventory?'武器':'候选武器'}</span><span>持有</span><span>精炼</span>${inventory?'':'<span></span>'}</div>`+
+    visible.map(w=>{
+     const [name,star]=GEAR.items[w],{count}=item(draft,w);
+     const check=inventory?'':`<input type="checkbox" data-action="allow" aria-label="允许${name}" ${selected.includes(w)&&count?'checked':''} ${count?'':'disabled'}>`;
+     const rank=Array.from({length:5},(_,i)=>[i+1,'精 '+(i+1)]);
+     const qty=Array.from({length:5},(_,i)=>[i,i+' 把']);
+     return `<div class="gearItem ${count?'':'emptyStock'}" data-w="${w}">
+       <label>${check}<span class="weapon-tag star${star}">${name}</span></label>
+       <select aria-label="${name}持有数量" data-action="count">${options(qty)}</select>
+       <select aria-label="${name}精炼" data-action="ref" ${count?'':'disabled'}>${options(rank)}</select>
+       ${inventory?'':`<button data-action="single" aria-label="仅用${name}" ${count?'':'disabled'}>仅用</button>`}</div>`;
+    }).join('')+'</div>';
+   for(const el of list.querySelectorAll('[data-w]')){
+     const value=item(draft,el.dataset.w);
+     for(const action of ['count','ref'])el.querySelector('[data-action="'+action+'"]').value=value[action];
+   }
+   if(!visible.length)list.innerHTML='<p>没有匹配的武器</p>';
+   else if(!inventory&&!visible.some(w=>item(draft,w).count&&selected.includes(w)))
+    list.insertAdjacentHTML('beforeend','<p class="warn">此位置没有可用的下位武器，未带专武的配置将被排除。</p>');
+ }
+ function mode(value){
+   inventory=value;$('weaponSearch').value='';draw();list.parentElement.scrollTop=0;
+ }
+ list.onchange=e=>{
+    const el=e.target,action=el.dataset.action,w=Number(el.closest('[data-w]').dataset.w);
+    if(action==='allow'){
+      const set=new Set(enabled(draft,role));
+      if(el.checked)set.add(w);else set.delete(w);setAllowed([...set]);
+    }else{
+      const obj={...item(draft,w),[action]:+el.value};
+      if(obj.count===1&&obj.ref===GEAR.items[w][2])delete draft.inventory[w];else draft.inventory[w]=obj;
+    }
+    draw();
+    list.querySelector(`[data-w="${w}"] [data-action="${action}"]`)?.focus({preventScroll:true});
+ };
+ list.onclick=e=>{
+   const btn=e.target.closest('button[data-action="single"]');if(!btn)return;
+   setAllowed([+btn.closest('[data-w]').dataset.w]);draw();
+ };
+ $('owner').innerHTML=options(roles.map(k=>[k,title(k)]));
+ $('owner').onchange=e=>{role=e.target.value;draw();list.parentElement.scrollTop=0};
+ $('allowAll').onclick=()=>{delete draft.allowed[role];draw()};
+ $('byRole').onclick=()=>mode(false);
+ $('byWeapon').onclick=()=>mode(true);
+ $('weaponSearch').oninput=draw;
+ $('gearDefault').onclick=()=>{draft={inventory:{},allowed:{}};draw()};
+ $('gearClose').onclick=$('gearCancel').onclick=()=>dialog.close();
+ $('gearApply').onclick=()=>{Object.assign(state,draft);dialog.close();render()};
+ function open(k){
+   role=k;draft=structuredClone({inventory:state.inventory,allowed:state.allowed});
+   mode(false);dialog.showModal();
+ }
+ $('openGear').onclick=()=>open(String(state.lead<0?0:state.lead));
+ $('yaeGear').onclick=()=>open('11');
+ return {update};
+})();
 const meter=$('recalc');
 function status(text,actions=[]){
  meter.hidden=false;meter.replaceChildren();

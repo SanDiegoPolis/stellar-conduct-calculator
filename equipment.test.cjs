@@ -39,13 +39,13 @@ await L('yaeOn').click();assert.equal(await score(),'72.24');
 await L('only').check();assert.equal(await score(),'72.24');
 assert.equal(await page.locator('#settings #yaeRow,#settings #yae,#yaeRule,#subNote,#noRole').count(),0);
 assert.equal(await page.locator('#units .char').count(),5);
-assert.equal(await L('yaeCard').locator('button').count(),2);
-assert.match(await L('yaeCard').innerText(),/1 命/);
+assert.equal(await L('yaeCard').locator('.yae-choice button').count(),2);
+assert.equal(await L('yae').inputValue(),'1');
 await L('only').uncheck();
 const legacy=await page.evaluate(()=>{const key='stellar-73-account-v1';const old=JSON.parse(localStorage.getItem(key));old.yae=6;old.requireYae=true;localStorage.setItem(key,JSON.stringify(old));return old.budget});
 await page.reload();await settle();assert.equal(+await L('gold').inputValue(),legacy);
-assert.equal(await score(),'72.24');assert.match(await L('best').innerText(),/神子\s*1命/);
-assert.equal(await page.locator('#yaeCard select').count(),0);
+assert.equal(await L('yae').inputValue(),'6');assert.match(await L('best').innerText(),/神子\s*6命/);await Ls('yae',1);
+assert.equal(await page.locator('#yaeCard select').count(),1);
 for(const width of [320,360,390,856,1280]){
  await page.setViewportSize({width,height:850});
  const only=await L('only').boundingBox(), ex=await L('noWeapon').boundingBox();

@@ -24,7 +24,7 @@ test('Unique 70 templates, 32 templates with one free Yae; catalog is dimensione
   if(id===11){assert.equal(n,'八重神子');assert.equal(sig,0)}
  }
 });
-test('Yae can only be an optional one-constellation, zero-cost teammate',()=>{
+test('Yae is optional, always free and has a configurable constellation',()=>{
  const s=account();assert.equal(s.yae,1);
  const q=search(s);assert.equal(q.examined,346);assert.equal(q.spent,11);
  const joined=q.results.filter(r=>r.members.some(m=>m.id===11));
@@ -36,7 +36,11 @@ test('Yae can only be an optional one-constellation, zero-cost teammate',()=>{
   assert.ok(S.schedule(row,s).every(step=>step.id<5));
   assert.ok(!JSON.stringify(S.changes(row,s)).includes('神子'));
  }
- for (const c of [0,2,3,4,5,6])assert.ok(!S.valid({...s,yae:c}));
+ for(const c of [0,2,3,4,5,6]){
+  const alts=search({...s,yae:c});assert.equal(alts.spent,11);
+  assert.ok(alts.results.filter(r=>r.mask&2048).every(r=>r.members.find(m=>m.id===11).c===c));
+ }
+ assert.ok(!S.valid({...s,yae:7}));
  assert.ok(!S.valid({...s,requireYae:true}));
  s.excludeFiveRoles=true;assert.equal(search(s).examined,207);
 });

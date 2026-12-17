@@ -11,11 +11,16 @@ const Ranking=(()=>{
    // Pre-selection operates on gold and roster only. A disallowed default weapon
    // must be replaced, not used to delete a team that has valid alternatives.
    const base=S.solve(source,{...s,excludeFiveWeapons:false});
-   const q=P.planQuery(catalog,s);
+   opt.configure(s);
+   const q=P.planQuery(catalog,s,opt.customLimits()?(ti,mask)=>opt.maskFits(ti,mask,!!s.excludeFiveWeapons):null);
+   if(!base.error && !q.count && opt.customLimits() && P.planQuery(catalog,s).count){
+     base.error='当前武器库存无法配齐队伍。请检查候选勾选、同名武器数量和五星下位武器限制。';
+     base.lower=base.higher=undefined;
+   }
    const prior=new Map(base.results.map(row=>[opt.idOf(row).join('/'),row]));
    const no5=!!s.excludeFiveWeapons;
    const score=p=>opt.best(p,no5,prior.get(p.join('/')));
-   const seed=()=>base.results.map(r=>score(opt.idOf(r)));
+   const seed=()=>base.results.map(r=>score(opt.idOf(r))).filter(Boolean);
    return {base,q,score,seed,no5};
  }
  function collect(base,s,expected){

@@ -19,6 +19,27 @@ const Equipment=(()=>{
    const indexByTeam=new Map(catalog.teams.map((t,i)=>[orderKey(t.slots.map(s=>s[0])),i]));
    const dots=new Map(),frontiers=new Map(),combos=new Map(),known=new Map(),externals=Array.from({length:7},()=>[]);
    const {items,pools}=gear;
+   let stock={}, allowed={}, stamp='', activeItems=items;
+   function configure(state){
+     const next=JSON.stringify([state.inventory||{},state.allowed||{}]);
+     if(stamp===next)return;
+     stamp=next;
+     stock=state.inventory||{}; allowed=state.allowed||{};
+     activeItems=Object.fromEntries(Object.entries(items).map(([id,[name,rarity,ref]])=>
+       [id,[name,rarity,stock[id]?.ref||ref]]));
+     verified.clear();frontiers.clear();combos.clear();
+   }
+   function candidates(ti,i,exclude){
+     const slot=catalog.teams[ti].slots[i],role=rolePool(slot[0],i);
+     return pools[role].filter(w=>(!exclude||items[w][1]!==5) &&
+       (stock[w]?.count??1)>0 && (!allowed[role]||allowed[role].includes(w)));
+   }
+   function customLimits(){return Object.keys(stock).length>0||Object.keys(allowed).length>0}
+   function changed(ids){return ids.some(w=>w&&activeItems[w][2]!==items[w][2])}
+   function maskFits(ti,mask,exclude){
+     const list=[ti, ...[0,1,2,3].map(i=>mask&(1<<i)?1:0)];
+     return combinations(list,exclude).ids.length>0;
+   }
    for(const [k,d,axis,parts] of samples){
      const v=parts.concat(Math.max(0,d-parts.reduce((a,b)=>a+b,0)));
      dots.set(k,{d,axis,v});
@@ -66,14 +87,14 @@ const Equipment=(()=>{
      const key=[ti,mask,+exclude].join('/');
      let table=combos.get(key);if(table)return table;
      const lists=tm.slots.map(([id],i)=>mask&(1<<i)?[0]:
-       pools[rolePool(id,i)].filter(w=>!exclude||items[w][1]!==5));
+       candidates(ti,i,exclude));
      const ids=[];
      function visit(a){
        if(a.length===4){ids.push(a);return;}
-       for(const w of lists[a.length])if(!w||!a.includes(w))visit(a.concat(w));
+       for(const w of lists[a.length])if(!w||a.filter(v=>v===w).length<(stock[w]?.count??1))visit(a.concat(w));
      }
      visit([]);
-     if(!ids.length)throw Error('武器候选不足');
+
      table={key,ids,lists};
      combos.set(key,table);return table;
    }
@@ -87,12 +108,20 @@ const Equipment=(()=>{
      const mult=table.lists.map((ws,i)=>{
        const ref=reference(ti,stages[i]);
        return new Map(ws.map(w=>{
-         const record=dots.get([ti,stages[i],'w',i,w,-1,0].join('/'));
-         if(w && w!==tm.slots[i][2]&&!record)throw Error('缺少武器样本 '+w);
-         // Changing Sandrone's rotation redistributes damage across the whole party.
-         // A per-member ratio between different rotations spuriously inflates the carry.
-         if(record && record.axis!==ref.axis)return [w,Array(5).fill(record.d/ref.d)];
-         return [w,record?ratio(record.v,ref.v):[1,1,1,1,1]];
+         const one=[1,1,1,1,1];
+         if(!w)return [w,one];
+         function effect(r){
+           const sample=dots.get([ti,stages[i],'w',i,w,-1,r].join('/'));
+           if(!sample){
+             if(!r && w===tm.slots[i][2])return one;
+             throw Error('缺少武器样本 '+w+' / '+r);
+           }
+           return sample.axis!==ref.axis?Array(5).fill(sample.d/ref.d):ratio(sample.v,ref.v);
+         }
+         const standard=effect(0),defaultRank=items[w][2],rank=activeItems[w][2];
+         if(rank===defaultRank)return [w,standard];
+         const other=effect(defaultRank===5?1:5), weight=Math.abs(rank-defaultRank)/4;
+         return [w,standard.map((v,j)=>v*(1-weight)+other[j]*weight)];
        }));
      });
      const best=[];
@@ -113,8 +142,8 @@ const Equipment=(()=>{
          if(w!==0)throw Error('专武不可替换');
          m.weaponId=catalog.teams[plan[0]].slots[m.slot][5];m.rarity=5;
        }else{
-         const [name,stars,ref]=items[w];
-         m.weaponId=w;m.weapon=name+' 精'+ref;m.rarity=stars;
+         const [name,stars,ref]=activeItems[w];
+         m.weaponId=w;m.refine=ref;m.weapon=name+' 精'+ref;m.rarity=stars;
        }
      }
      return row;
@@ -126,13 +155,14 @@ const Equipment=(()=>{
      if(verified.has(id))return verified.get(id);
      let winner=null;
      for(const gearIds of combinations(p,exclude).ids){
-       const v=hits.get(gearIds.join('/'));
+       const v=!changed(gearIds)&&hits.get(gearIds.join('/'));
        if(!v){winner=null;break}
        if(!winner||v[0]>winner.dps)winner=equip(p,gearIds,v[0],v[1],'exact');
      }
      verified.set(id,winner);return winner;
    }
    function best(p,exclude,prior=null){
+     if(!combinations(p,exclude).ids.length)return null;
      const full=checkedBest(p,exclude);
      if(full)return full;
      const {v,axis}=contribution(p,prior);
@@ -152,11 +182,12 @@ const Equipment=(()=>{
      });
    }
    function exactJob(p,ids){
-     const job=planner.job(catalog,p,ids,items);
+     const job=planner.job(catalog,p,ids,activeItems);
      job.idx=p.join('/')+'@'+ids.join('/');
+     if(changed(ids))job.idx+='~'+job.slots.map(s=>s[3]).join('/');
      return job;
    }
-   return {best,checkedBest,equip,idOf,combinations,front,roster,exactJob,contribution,items,pools};
+   return {configure,customLimits,maskFits,best,checkedBest,equip,idOf,combinations,front,roster,exactJob,contribution,items,pools};
  }
  return {create,rolePool};
 })();

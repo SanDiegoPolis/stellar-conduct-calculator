@@ -6,23 +6,29 @@ const Solver = (() => {
   const isFive=id=>id<5||id===yaeId;
   const sigs = ['秘星典谕','银昼','白湖冬羽','春潮','超越之匙'];
   const cost = ({c,r}) => c+1+r;
-  const initial = (budget=14) => ({budget,pool:'all',pools:{},lead:-1,yae:1,requireYae:false,excludeFiveRoles:false,excludeFiveWeapons:false,only5:false,distinct:false,
+  const initial = (budget=14) => ({budget,pool:'all',pools:{},inventory:{},allowed:{},lead:-1,yae:1,requireYae:false,excludeFiveRoles:false,excludeFiveWeapons:false,only5:false,distinct:false,
     units:five.map(()=>({c:-1,r:0,rule:'owned'}))});
   const integer=(n,lo,hi)=>Number.isInteger(n)&&n>=lo&&n<=hi;
   const poolTypes=['all','character','weapon'];
   // Absolute budget positions survive +/- and changes to owned investments.
   const poolAt=(s,g)=>s.pools?.[g]??s.pool??'all';
   function limits(s,spent,end=s.budget){
+    if(s.split){
+      const room=Math.max(0,end-spent),part=Math.min(s.split.amount,room);
+      const weapon=s.split.kind==='weapon'?part:room-part;
+      return {character:room-weapon,weapon,all:0};
+    }
     const counts={character:0,weapon:0,all:0};
     for(let g=spent+1;g<=end;g++)counts[poolAt(s,g)]++;
     return counts;
   }
   function valid(s) {
     return s && integer(s.budget,0,35) && [-1,0,1,4].includes(s.lead)
+      && (s.split==null||(['character','weapon'].includes(s.split.kind)&&integer(s.split.amount,0,35)))
       && (s.pool===undefined||poolTypes.includes(s.pool))
       && (s.pools===undefined||(s.pools && typeof s.pools==='object' && !Array.isArray(s.pools)
         && Object.entries(s.pools).every(([g,p])=>String(+g)===g && integer(+g,1,35)&&poolTypes.includes(p))))
-      && (s.yae===undefined||s.yae===1)
+      && (s.yae===undefined||integer(s.yae,0,6))
       && (s.requireYae===undefined||s.requireYae===false)
       && ['excludeFiveRoles','excludeFiveWeapons'].every(k=>s[k]===undefined||typeof s[k]==='boolean')
       && typeof s.only5==='boolean' && typeof s.distinct==='boolean'
@@ -45,7 +51,7 @@ const Solver = (() => {
        || (s.lead!==-1 && row.lead!==s.lead))return -1;
     let total=spent, weapons=0;
     for(const m of row.members) {
-      if(m.id===yaeId&&(s.excludeFiveRoles||m.c!==1||m.r!==0))return -1;
+      if(m.id===yaeId&&(s.excludeFiveRoles||m.c!==(s.yae??1)||m.r!==0))return -1;
       if(s.excludeFiveWeapons && m.r===0 && m.rarity===5)return -1;
       if(m.id>=5)continue;
       const u=s.units[m.id];

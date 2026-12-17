@@ -21,9 +21,12 @@ const choose=async (i,c,r,rule)=>{await Ls('c'+i,c);await Ls('r'+i,r);await Ls('
 await page.goto(base+'calculator.html');
 await L('yaeOff').click();await gold(11);await choose(0,2,0,'must');for(let i=1;i<=3;i++)await choose(i,0,0,'owned');await choose(4,2,1,'must');
 const expect=async x=>assert.equal(await txt('#best .num'),x);
-const pool=async mode=>{await page.locator('#mass summary').click();await page.locator('[data-pool="'+mode+'"]').click()};
-const chosen=()=>page.locator('#pool [aria-pressed="true"]').getAttribute('data-pool');
-const fit=async()=>{const ext=await page.evaluate(()=>[document.documentElement.scrollWidth-innerWidth, ...Array.from(document.querySelectorAll('#pool button')).map(n=>n.scrollWidth-n.clientWidth)]);assert.ok(ext.every(x=>x<2),'overflows '+ext)};
+const pool=async mode=>{
+ const input=L(mode==='character'?'weaponGold':'characterGold');
+ await input.fill('0');await input.press('Enter');
+};
+const chosen=async()=>await L('autoSplit').isChecked()?'all':(await L('weaponGold').inputValue()==='0'?'character':'weapon');
+const fit=async()=>{const ext=await page.evaluate(()=>[document.documentElement.scrollWidth-innerWidth, ...Array.from(document.querySelectorAll('.quota')).map(n=>n.scrollWidth-n.clientWidth)]);assert.ok(ext.every(x=>x<2),'overflows '+ext)};
 await expect('53.90');assert.equal(await chosen(),'all');
 await pool('character');assert.match(await txt('#recalc'),/64 套/);await expect('53.90');
 assert.equal(await txt('#used'),'10 金');assert.match(await txt('#best .gear'),/超越之匙 精1/);
@@ -33,8 +36,8 @@ assert.match(await txt('#best .sunk'),/达妮卡/);await shot('poolFull');
 await page.reload();assert.equal(await chosen(),'weapon');await expect('50.54');assert.equal(await L('rule4').inputValue(),'must');
 await L('plus').click();await expect('51.83');assert.match(await txt('#recalc'),/82 套/);
 await pool('character');await expect('65.24');assert.match(await txt('#recalc'),/138 套/);
-await L('minus').click();await L('minus').click();await expect('48.96');assert.match(await txt('#mass summary'),/默认选池/);await pool('weapon');await expect('48.96');
-await L('plus').click();await expect('50.54');
+await L('minus').click();await L('minus').click();await expect('48.96');assert.ok(await L('weaponGold').isDisabled());
+await L('plus').click();await pool('weapon');await expect('50.54');
 for(const width of [320,360,390,600,780,856,1024,1172,1360]){await page.setViewportSize({width,height:850});await fit()}
 await page.setViewportSize({width:390,height:840});await shot('poolMobile');
 await L('clear').click();assert.equal(await chosen(),'weapon');assert.match(await txt('.empty p'),/已有角色/);

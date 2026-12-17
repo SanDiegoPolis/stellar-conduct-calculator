@@ -11,30 +11,26 @@
 </div>
 <div class="conditions">
 <div class="line"><h2>角色配置</h2>
-<div class="pool-tools">
-<details id="mass"><summary class="clear">批量选池 <span class="chev">⌄</span></summary>
-<div id="pool" role="group" aria-label="批量设置新增投入">
-<button type="button" data-pool="all">全部不限</button>
-<button type="button" data-pool="character">仅角色池</button>
-<button type="button" data-pool="weapon">仅武器池</button>
-</div></details>
-<button class="text clear" id="clear">清空配置</button></div></div>
-<div id="slots" role="group" aria-label="逐金指定新增投入的卡池"></div>
-<p id="pool-hint" hidden></p>
+<button class="text clear" id="clear">清空配置</button></div>
+<section class="allocation" aria-label="新增预算分配">
+<div class="line"><b>新增投入</b><label class="check"><input id="autoSplit" type="checkbox" checked>自动分配</label></div>
+<div class="pool-counters"><div class="quota">角色池<span><button type="button" data-split="character" data-delta="-1" aria-label="角色池减少一金">−</button><input type="number" id="characterGold" inputmode="numeric" min="0" step="1" aria-label="角色池金数"><button type="button" data-split="character" data-delta="1" aria-label="角色池增加一金">+</button></span></div><div class="quota">武器池<span><button type="button" data-split="weapon" data-delta="-1" aria-label="武器池减少一金">−</button><input type="number" id="weaponGold" inputmode="numeric" min="0" step="1" aria-label="武器池金数"><button type="button" data-split="weapon" data-delta="1" aria-label="武器池增加一金">+</button></span></div></div>
+</section>
 <div class="legend fields"><span>角色</span><span>命座</span><span>专武</span><span>条件</span></div>
 <div id="units"></div>
 <div class="filters" role="group" aria-label="队伍筛选">
 <div class="line"><label class="check"><input id="only" type="checkbox">仅五星角色</label>
 <label>主 C <select id="lead"><option value="-1">不限</option><option value="0">米提亚</option><option value="1">冰神</option><option value="4">木偶</option></select></label></div>
 <div class="line"><label class="check"><input type="checkbox" id="noWeapon">排除五星下位武器</label>
-<button type="button" class="text clear" id="openGear">武器清单</button></div>
+<button type="button" class="text clear" id="openGear">下位武器设置</button></div>
 </div>
 </div>
 </aside>
 <div id="output">
 <section class="panel yae-card line" id="yaeCard" aria-label="八重神子">
 <div class="person" id="yaeName"></div>
-<div class="yae-choice" role="group" aria-label="一命八重神子是否参与配队">
+<div class="yae-edit"><select id="yae" aria-label="八重神子命座"></select><button type="button" id="yaeGear" aria-label="配置八重神子武器"></button></div>
+<div class="yae-choice" role="group" aria-label="八重神子是否参与配队">
 <button type="button" id="yaeOn" aria-pressed="true">启用</button>
 <button type="button" id="yaeOff" aria-pressed="false">禁用</button>
 </div>
@@ -51,9 +47,12 @@
 <div class="fine">快算按预估秒伤排序，结果接近时可精算核对。<button class="text clear" data-help>数据与假设</button></div>
 
 <dialog id="gearDialog" aria-labelledby="gearTitle">
-<div class="line"><h2 id="gearTitle">下位武器候选</h2><button class="x" onclick="this.closest('dialog').close()" aria-label="关闭候选清单">×</button></div>
-<p id="gearScope"></p><div id="gearList"></div>
-</dialog>
+<div class="gearHead"><div class="line"><h2 id="gearTitle">下位武器设置</h2><button class="x" id="gearClose" aria-label="关闭武器设置">×</button></div>
+<div class="tabs17"><button id="byRole" type="button">角色配装</button><button id="byWeapon" type="button">武器库存</button></div>
+<div class="line gearNav"><select id="owner" aria-label="选择配装角色和位置"></select><input type="search" placeholder="按武器名搜索" aria-label="搜索武器" id="weaponSearch" hidden><button class="text clear" id="allowAll">本位置全选</button></div>
+<p id="gearScope"></p></div>
+<div class="gearScroll"><div id="gearList"></div></div>
+<div class="line gearFoot"><button type="button" class="text" id="gearDefault">恢复默认</button><div><button id="gearCancel">取消</button><button id="gearApply">应用并计算</button></div></div></dialog>
 <dialog id="checkDialog" aria-labelledby="verifyTitle">
 <div class="line"><h2 id="verifyTitle">武器组合精算</h2><button class="x" onclick="this.closest('dialog').close()" aria-label="退出精算">×</button></div>
 <div id="checkContent"></div>

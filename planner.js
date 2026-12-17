@@ -4,7 +4,7 @@ const Planner = (() => {
   const {limits,isFive,yaeId}=typeof module!=='undefined'&&module.exports?require('./solver'):Solver;
   function choices(slot,u,room,q,s) {
     const [id,,,,,sig]=slot;
-    if(id===yaeId)return s.excludeFiveRoles?[]:[[10,0,0]];
+    if(id===yaeId)return s.excludeFiveRoles?[]:[[(s.yae??1)*10,0,0]];
     if(id>=5)return [[60,0,0]];
     if(u.rule==='out')return [];
     if(u.rule==='bench'||u.rule==='fixed') {
@@ -23,7 +23,7 @@ const Planner = (() => {
     }
     return codes;
   }
-  function planQuery(templates,s) {
+  function planQuery(templates,s,canEquip=null) {
     const spent=s.units.reduce((a,u)=>a+u.c+1+u.r,0);
     const room=s.budget-spent, pool=[];
     if(room<0 || s.budget<1)return {count:0,plans:function*(){}};
@@ -32,8 +32,24 @@ const Planner = (() => {
     for(let ti=0;ti<templates.teams.length;ti++){
       const {slots}=templates.teams[ti], ids=slots.map(slot=>slot[0]);
       if(s.lead!==-1&&ids[0]!==s.lead||s.only5&&ids.some(id=>!isFive(id))||forced.some(id=>!ids.includes(id)))continue;
-      const sets=slots.map(slot=>choices(slot,s.units[slot[0]],room,q,s));
-      if(sets.some(o=>!o.length))continue;
+      const options=slots.map(slot=>choices(slot,s.units[slot[0]],room,q,s));
+      if(options.some(o=>!o.length))continue;
+      // A signature can make an otherwise impossible shared inventory feasible.
+      let groups=[options];
+      if(canEquip){
+        let masks=[0];
+        for(let i=0;i<4;i++){
+          const hasBase=options[i].some(([v])=>v%10===0);
+          const hasSig=options[i].some(([v])=>v%10!==0);
+          const signed=hasSig?masks.map(m=>m|(1<<i)):[];
+          masks=hasBase?masks.concat(signed):signed;
+        }
+        const feasible=masks.filter(m=>canEquip(ti,m));
+        if(feasible.length!==masks.length)groups=feasible.map(mask=>options.map((list,i)=>
+          list.filter(([v])=>Boolean(v%10)===Boolean(mask&(1<<i)))));
+      }
+      for(const sets of groups){
+
       // Count by both remaining cost and weapon copies. An unrestricted slot
       // is a choice of pool, not a second occurrence of the same loadout.
       const ways=Array.from({length:5},()=>Array.from({length:room+1},()=>new Float64Array(maxW+1)));
@@ -52,6 +68,7 @@ const Planner = (() => {
       }
       const count=countAt(0,room,0);
       if(count)pool.push({ti,sets,countAt,count});
+      }
     }
     function* plans(){
       for(const {ti,sets,countAt} of pool){
