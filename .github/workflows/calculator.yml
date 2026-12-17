@@ -1,0 +1,53 @@
+name: Calculator
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Test solver, allocations, rankings and DPS records
+        run: node --test *.test.js
+      - name: Reproduce demo rankings
+        run: |
+          node make_demos.cjs
+          git diff --exit-code -- demos.json
+      - name: Build and check the portable pages
+        run: |
+          python build.py
+          python - <<'PY'
+          from pathlib import Path
+          for name in ('index', 'calculator'):
+              page = Path('dist', name + '.html').read_text(encoding='utf-8')
+              assert 'SanDiegoPolis · Codex' in page
+              assert '@@' not in page
+              assert 'id="local-lib" type="application/octet-stream"></script>' in page
+          assert 'id="poolPick"' in page
+          PY
+      - name: Deliver the verified static build
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: stellar-conduct-calculator-${{ github.sha }}
+          path: |
+            dist/index.html
+            dist/calculator.html
+          if-no-files-found: error
+          retention-days: 30
