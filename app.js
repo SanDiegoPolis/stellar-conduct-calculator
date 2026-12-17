@@ -14,7 +14,7 @@ function save(){
 const options=(a)=>a.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');
 const cs=options([[-1,'未持有'],...Array.from({length:7},(_,c)=>[c,c+' 命'])]);
 const rs=options(Array.from({length:6},(_,r)=>[r,r?'精 '+r:'无']));
-const rules=options([['owned','已有'],['must','必上'],['fixed','锁定'],['out','排除']]);
+const rules=options([['owned','已有'],['must','必上'],['fixed','锁定上场'],['bench','锁定可替补'],['out','排除']]);
 $('units').innerHTML=five.map((n,i)=>`<div class="fields char" id="char${i}">
   <span class="person">${icon(i)}<b title="${i===1?'安娜丝塔夏':i===4?'桑多涅':n}">${n}</b></span>
   <select aria-label="${n}命座" id="c${i}">${cs}</select>
@@ -43,7 +43,7 @@ $('units').onchange=e=>{
    if(v==='must'||v==='fixed')u.c=Math.max(u.c,0);
  }else if(el.id[0]==='c'){
    u.c=+v;
-   if(u.c<0){u.r=0;if(u.rule!=='out')u.rule='owned'}
+   if(u.c<0){u.r=0;if(u.rule!=='out'&&u.rule!=='bench')u.rule='owned'}
  }else{u.r=+v;if(u.r>0)u.c=Math.max(0,u.c)}
  render();
 };
@@ -71,15 +71,15 @@ function inputs(preserve){
    $('c'+i).value=u.c;$('r'+i).value=u.r;$('rule'+i).value=u.rule;
    $('char'+i).className='fields char '+u.rule+(u.c>-1?' held':'');
    $('rule'+i).options[0].text=u.c<0?'不限':'已有';
-   $('rule'+i).title={owned:u.c<0?'自由分配':'保留已有投入，可加抽或不上场',must:'必须上场，允许加抽',fixed:'按当前命座和专武精炼上场',out:'不参与配队，已有投入仍计金'}[u.rule];
+   $('rule'+i).title={owned:u.c<0?'自由分配':'保留已有投入，可加抽或不上场',must:'必须上场，允许加抽',fixed:'按当前命座和专武精炼上场',bench:'已有投入不能增加或退回，可以不上场。未持有则不抽取',out:'不参与配队，已有投入仍计金'}[u.rule];
  });
 }
 function unmatched(){
  const {error,lower,higher}=result,g=state.budget;
  const easy=!error&&g<2 && !state.only5&&(state.lead===-1||(g===1&&state.lead===0))&&
-    state.units.every((u,i)=>i===0?u.rule!=='out'&&u.c<g:u.c===-1&&u.rule!=='fixed'&&u.rule!=='must');
+    state.units.every((u,i)=>i===0?u.rule!=='out'&&u.c<g&&(u.rule!=='bench'||u.c===g-1):u.c===-1&&u.rule!=='fixed'&&u.rule!=='must');
  const ids=g?[0,8,6,5]:[9,10,8,6];
- const message=easy?(g?'米提亚 0 命搭配三位四星，暂无同口径秒伤。':'使用四星普通超导过渡，暂无同口径秒伤。'):(error||'当前条件没有同金数记录。可以调整预算，或将「锁定」改成「必上」允许加抽。');
+ const message=easy?(g?'米提亚 0 命搭配三位四星，暂无同口径秒伤。':'使用四星普通超导过渡，暂无同口径秒伤。'):(error||'当前条件没有同金数记录。可以调整预算，或将「锁定上场」改成「必上」允许加抽。');
  const picks=[lower,higher].filter(k=>k!==undefined);
  const silver=state.units[1].rule==='fixed'&&state.units[1].r>0;
  return `${glow()}<div class="empty"><h2>${easy?g+' 金过渡建议':error?'请检查配置':'暂无匹配方案'}</h2>
@@ -114,9 +114,9 @@ function alternatives(){
    <summary aria-label="第 ${i+start+1} 名，${r.members.map(nice).join('，')}，查看差异">
      <span class="rank">${String(i+start+1).padStart(2,'0')}</span>
      <div class="minis">${r.members.map(m=>`<div class="mini">${icon(m.id)}<div><b>${names[m.id]}</b><span>${conf(m)}</span></div></div>`).join('')}</div>
-     <div class="score"><b>${fmt(r.dps)} <small>万/秒</small></b><span>${drop===0?'并列':drop<.01?'低于 0.01%':'−'+drop.toFixed(2)+'%'}</span></div>
+     <div class="score"><b>${r.estimated?'≈':''}${fmt(r.dps)} <small>万/秒</small></b><span>${drop===0?'并列':drop<.01?'低于 0.01%':'−'+drop.toFixed(2)+'%'}</span></div>
      <span class="chev">⌄</span>
-   </summary><div class="diff">与首选相比，${deltas(r,top)}。${r.axis?'木偶采用'+axis(r)+'。':''}</div>
+   </summary><div class="diff">与首选相比，${deltas(r,top)}。${r.estimated?'秒伤按换装前后的比例估算。':''}${r.axis?'木偶采用'+axis(r)+'。':''}</div>
    ${details(r,state,true)}</details>`;
  }).join('');
  $('pages').innerHTML=pages>1?`<button data-page="${page-1}" ${!page?'disabled':''}>上一页</button>
@@ -141,7 +141,7 @@ function render(preserve=false) {
  page=0;
  result=solve(data,state);inputs(preserve);
  const rows=result.results,top=rows[0],g=state.budget;
- $('quick').textContent=top?fmt(top.dps)+' 万/秒 ↓':(result.error?'检查条件 ↓':g<2?'过渡建议 ↓':'查看提示 ↓');
+ $('quick').textContent=top?(top.estimated?'≈':'')+fmt(top.dps)+' 万/秒 ↓':(result.error?'检查条件 ↓':g<2?'过渡建议 ↓':'查看提示 ↓');
  const expanded=$('best').querySelector('details')?.open;
  $('best').innerHTML=top?resultTitle(top,g,rows.length)+lineup(top)+
    (top.gold<g?`<div class="sunk">上场配置 ${top.gold} 金，另有 ${g-top.gold} 金已投入未使用</div>`:'')+

@@ -68,7 +68,6 @@ def calculation(role):
         a.end()
         if g['gold']>35: continue
         for mode,s in g['modes'].items():
-            if mode!='hidden':continue
             a=Stream(s)
             for _ in range(a.n()):
                 ti=a.n()
@@ -91,29 +90,83 @@ def calculation(role):
                 assert g['gold']==sum(s[0]+1+s[1] for n,s in zip(names,slots) if n not in d['meta']['freeCharacters'])
                 # Silver Daylight is not present on the support sheet. Never relabel Elegy as her signature.
                 if any(name=='终末嗟叹之诗' for name,refine in weapons): continue
-                out.append((g['gold'], names, slots, vals[8], weapons, axis, team['sets']))
+                target=[]
+                for n,(_,ref,_),gear,other in zip(names,slots,weapons,team['bases']['hidden']):
+                    if ref:
+                        target.append(gear)
+                    elif n=='米提亚':
+                        target.append(('凝雪沉心',5))
+                    elif n=='安娜丝塔夏' and names[0]!=n:
+                        target.append(('柔风游弦',5))
+                    else:
+                        target.append((other['name'],other['refine']))
+                if mode=='visible' and weapons!=target: continue
+                out.append((mode,g['gold'], names, slots, vals[8], weapons, axis, team['sets'],target))
             a.end()
     assert len(c)==d['channelCount'] and len(curves)==d['curveCount']
     return out
 
-def generate():
-    loadouts=[]
-    rows=[]
-    signatures=['秘星典谕','银昼','白湖冬羽','春潮','超越之匙']
-    for role in VERSIONS:
-        for gold,names,slots,dps,weapons,axis,sets in calculation(role):
-            ids=[NAMES.index(n) for n in names]
-            equipment=[]
-            for i,(wc,ref),(_,r,_) in zip(ids,weapons,slots):
-                if r: assert wc==signatures[i] and ref==r
-                equipment.append(wc+' 精'+str(ref))
-            entry=[ids,equipment,sets,axis]
-            if entry not in loadouts:loadouts.append(entry)
-            rows.append([gold,dps,loadouts.index(entry),*[c*10+r for c,r,_ in slots]])
-    rows.sort(key=lambda x:(x[0],-x[1]))
-    assert len(rows)==23768 and len(set(tuple(r) for r in rows))==len(rows)
-    data={'kits':loadouts,'rows':rows}
-    Path('data.json').write_text(json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n',encoding='utf8')
-    print(len(rows),'unique records,',len(loadouts),'loadouts, SHA256',hashlib.sha256(Path('data.json').read_bytes()).hexdigest())
 
+def packed(items):
+    kits, rows, lookup = [], [], {}
+    for (ids,codes,sets), (gold,dps,weapons,axis,estimated) in items:
+        equipment=tuple(w+' 精'+str(rank) for w,rank in weapons)
+        entry=(ids,equipment,sets,axis)
+        if estimated is not None: entry+= (estimated,)
+        if entry not in lookup:
+            lookup[entry]=len(kits)
+            kits.append(entry)
+        rows.append([gold,dps,lookup[entry],*codes])
+    rows.sort(key=lambda row:(row[0],-row[1]))
+    return {'kits':kits,'rows':rows}
+
+def encode(data):
+    return (json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n').encode('utf8')
+
+def generate():
+    signatures=['秘星典谕','银昼','白湖冬羽','春潮','超越之匙']
+    original, targets, direct = {}, {}, {}
+    for role in VERSIONS:
+        for mode,gold,names,slots,dps,weapons,axis,sets,target in calculation(role):
+            ids=tuple(NAMES.index(n) for n in names)
+            codes=tuple(c*10+r for c,r,_ in slots)
+            key=(ids,codes,tuple(sets))
+            for i,(w,ref),(_,r,_) in zip(ids,weapons,slots):
+                if r: assert w==signatures[i] and ref==r
+            if mode=='hidden':
+                assert key not in original
+                original[key]=(gold,dps,weapons,axis,None)
+                targets[key]=target
+            if weapons==target:
+                direct.setdefault(key,(gold,dps,weapons,axis,False))
+    legacy=packed(original.items())
+    # Paired calculations use the immutable IDs (positions) in the version 1.0 export.
+    assert hashlib.sha256(encode(legacy)).hexdigest()=='ebcc2fefe4859b48f5d1b247492139fc1663cc57faccc8f22782ac9dc88f2dc2'
+    ordered=sorted(original,key=lambda k:(original[k][0],-original[k][1]))
+    pairs={}
+    for line in Path('paired.ndjson').read_text(encoding='utf8').splitlines():
+        i,old,new,projected=json.loads(line)
+        assert i not in pairs and min(old,new,projected)>0
+        pairs[i]=(old,new,projected)
+    rows={}
+    errors=[]
+    for idx,key in enumerate(ordered):
+        gold,dps,_,axis,_=original[key]
+        if idx in pairs:
+            old,new,projected=pairs[idx]
+            # Only the export was rounded. The projected figure used the full-precision ratio.
+            assert abs(dps*new/old-projected)<5
+        if key in direct:
+            rows[key]=direct[key]
+            if idx in pairs: errors.append(abs(projected/direct[key][1]-1))
+        else:
+            assert idx in pairs, idx
+            rows[key]=(gold,projected,targets[key],axis,True)
+    rows.update(direct)
+    assert len(rows)==24857 and len(direct)==9733
+    assert len(errors)==150
+    print('R5 lookup validation',len(errors),'mean',sum(errors)/len(errors),'max',max(errors))
+    data=packed(rows.items())
+    Path('data.json').write_bytes(encode(data))
+    print(len(rows),'unique records,',len(direct),'direct matches,',len(rows)-len(direct),'estimates')
 if __name__=='__main__':generate()

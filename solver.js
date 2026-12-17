@@ -11,16 +11,16 @@ const Solver = (() => {
     return s && integer(s.budget,0,35) && [-1,0,1,4].includes(s.lead)
       && typeof s.only5==='boolean' && typeof s.distinct==='boolean'
       && Array.isArray(s.units) && s.units.length===5 && s.units.every(u=>u&&
-        integer(u.c,-1,6) && integer(u.r,0,5) && ['owned','fixed','must','out'].includes(u.rule)
+        integer(u.c,-1,6) && integer(u.r,0,5) && ['owned','fixed','bench','must','out'].includes(u.rule)
         && (u.c>=0 || (u.r===0 && !['must','fixed'].includes(u.rule))));
   }
   function decode(data) {
     return data.rows.map(([gold,dps,idx,...codes])=>{
-      const [ids,gear,sets,axis]=data.kits[idx];
+      const [ids,gear,sets,axis,estimated]=data.kits[idx];
       const members=ids.map((id,i)=>({id,c:Math.floor(codes[i]/10),r:codes[i]%10,
         weapon:gear[i],set:sets[i].replace('元素精通 2+2（+160）','精通 2+2'),slot:i}));
       const mask=ids.reduce((acc,id)=>acc|(1<<id),0);
-      return {gold,dps,members,mask,lead:ids[0],axis};
+      return {gold,dps,estimated,members,mask,lead:ids[0],axis};
     });
   }
   // Retain sunk costs for benched characters and unequipped signature weapons.
@@ -32,7 +32,7 @@ const Solver = (() => {
       if(m.id>=5)continue;
       const u=s.units[m.id];
       if(m.c<u.c || (m.r>0 && m.r<u.r))return -1;
-      if(u.rule==='fixed' && (m.c!==u.c || m.r!==u.r))return -1;
+      if((u.rule==='fixed'||u.rule==='bench') && (m.c!==u.c || m.r!==u.r))return -1;
       total+=(m.c-u.c)+Math.max(0,m.r-u.r);
     }
     return total;
