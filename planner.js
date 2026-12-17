@@ -1,7 +1,8 @@
 'use strict';
 // Use an independent team catalogue to enumerate exact investments before looking at DPS.
 const Planner = (() => {
-  function choices(slot,u,room) {
+  const permits=(typeof module!=='undefined'&&module.exports?require('./solver'):Solver).permits;
+  function choices(slot,u,room,mode) {
     const [id,,,,,sig]=slot;
     if(id>=5)return [[60,0]];
     if(u.rule==='out')return [];
@@ -12,9 +13,9 @@ const Planner = (() => {
     const codes=[];
     for(let c=Math.max(0,u.c);c<=6&&c-u.c<=room;c++){
       // Spare weapons still count even if the owner uses a free alternative.
-      codes.push([10*c,c-u.c]);
+      if(permits(mode,u,c,0))codes.push([10*c,c-u.c]);
       if(sig)for(let r=Math.max(1,u.r);r<=5&&c-u.c+r-u.r<=room;r++){
-        codes.push([10*c+r,c-u.c+r-u.r]);
+        if(permits(mode,u,c,r))codes.push([10*c+r,c-u.c+r-u.r]);
       }
     }
     return codes;
@@ -27,7 +28,7 @@ const Planner = (() => {
     for(let ti=0;ti<templates.teams.length;ti++){
       const {slots}=templates.teams[ti], ids=slots.map(slot=>slot[0]);
       if(s.lead!==-1&&ids[0]!==s.lead||s.only5&&ids.some(id=>id>=5)||forced.some(id=>!ids.includes(id)))continue;
-      const sets=slots.map(slot=>choices(slot,s.units[slot[0]],room));
+      const sets=slots.map(slot=>choices(slot,s.units[slot[0]],room,s.pool));
       if(sets.some(o=>!o.length))continue;
       // Suffix counts let us skip branches that cannot spend the remaining gold.
       const ways=Array.from({length:5},()=>Array(room+1).fill(0));

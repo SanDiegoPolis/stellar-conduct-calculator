@@ -4,7 +4,7 @@ const demo=/^#demo=(\d{1,2})$/.exec(location.hash);
 const preview=Boolean(demo&&+demo[1]<=35);
 let state=initial(preview?+demo[1]:14), page=0, result, activeRows=[];
 let backup=null;
-try {const saved=JSON.parse(localStorage.getItem(key));if(!preview&&Solver.valid(saved))state=saved;}catch{}
+try {const saved=JSON.parse(localStorage.getItem(key));if(!preview&&Solver.valid(saved))state={...initial(),...saved};}catch{}
 const pageSize=6;
 function save(){
  if(preview){$('status').innerHTML='示例模式　<a href="calculator.html">返回我的配置</a>';return;}
@@ -47,12 +47,17 @@ $('units').onchange=e=>{
  }else{u.r=+v;if(u.r>0)u.c=Math.max(0,u.c)}
  render();
 };
+$('pool').onclick=e=>{
+ const button=e.target.closest('button[data-pool]');
+ if(!button||button.dataset.pool===state.pool)return;
+ state.pool=button.dataset.pool;render();
+};
 $('lead').onchange=e=>{state.lead=+e.target.value;render()};
 $('only').onchange=e=>{state.only5=e.target.checked;render()};
 $('distinct').onchange=e=>{state.distinct=e.target.checked;page=0;alternatives();save()};
 function fresh(all) {
  backup=structuredClone(state);
- state=initial(all?14:state.budget);
+ state=all?initial():{...initial(state.budget),pool:state.pool};
  render();
  $('status').innerHTML='<button class="text clear" id="undo">撤销重置</button>';
  $('undo').onclick=()=>{state=backup;render()};
@@ -64,6 +69,12 @@ function inputs(preserve){
  if(!preserve)$('gold').value=n;
  $('slide').value=n;$('slide').style.setProperty('--fill',n*100/35+'%');
  $('minus').disabled=n===0;$('plus').disabled=n===35;
+ for(const b of $('pool').querySelectorAll('[data-pool]')){
+   b.setAttribute('aria-pressed',String(b.dataset.pool===state.pool));
+ }
+ const tip=$('pool-hint');
+ tip.hidden=state.pool==='all';
+ tip.textContent=state.pool==='weapon'?'剩余金数只能抽已有角色的专武或提升精炼，命座不变。':state.pool==='character'?'剩余金数只能抽角色本体或命座，已持有的专武仍可使用。':'';
  $('used').textContent=used+' 金';$('left').textContent=(n>=used?n-used:'超出 '+(used-n))+' 金';
  $('left').classList.toggle('bad',used>n);
  $('only').checked=state.only5;$('lead').value=state.lead;$('distinct').checked=state.distinct;
@@ -80,10 +91,12 @@ function unmatched(){
     state.units.every((u,i)=>i===0?u.rule!=='out'&&u.c<g&&(u.rule!=='bench'||u.c===g-1):u.c===-1&&u.rule!=='fixed'&&u.rule!=='must');
  const ids=g?[0,8,6,5]:[9,10,8,6];
  const message=easy?(g?'米提亚 0 命搭配三位四星，暂无同口径秒伤。':'使用四星普通超导过渡，暂无同口径秒伤。'):(error||'当前收录的阵容无法在这些条件下正好用完预算。可调整金数，或检查角色上场限制。');
+ const poolReason=g>=2&&!error&&!easy&&g>result.spent&&state.pool!=='all'?
+    (state.pool==='weapon'?'仅武器池下没有可正好花完预算的配队。请核对已持有的角色、精炼和锁定条件。':'仅角色池下没有可正好花完预算的配队。请核对命座上限和锁定条件。'):'';
  const picks=[lower,higher].filter(k=>k!==undefined);
  const silver=state.units[1].rule==='fixed'&&state.units[1].r>0;
  return `${glow()}<div class="empty"><h2>${easy?g+' 金过渡建议':error?'请检查配置':'暂无匹配方案'}</h2>
- <p>${message}</p>${easy?`<div class="starter">${ids.map(i=>`<div>${icon(i)}<b>${names[i]}</b></div>`).join('')}</div>`:''}
+ <p>${poolReason||message}</p>${easy?`<div class="starter">${ids.map(i=>`<div>${icon(i)}<b>${names[i]}</b></div>`).join('')}</div>`:''}
  ${!error&&silver?'<p>原表只有冰神站场时使用银昼，后台武器未收录银昼。</p>':''}
  ${picks.length?`<div class="near"><span>相同条件下有记录的预算</span>${picks.map(k=>`<button data-budget="${k}">${k} 金 →</button>`).join('')}</div>`:''}</div>`;
 }
@@ -206,7 +219,7 @@ function render(preserve=false){
    return;
  }
  if(!base.results.length)launch();
- else if((base.spent||state.lead>=0||state.only5||state.units.some(u=>u.rule!=='owned'))&&query.count>base.results.length){
+ else if((base.spent||state.pool!=='all'||state.lead>=0||state.only5||state.units.some(u=>u.rule!=='owned'))&&query.count>base.results.length){
    status(`预录表有 ${base.results.length} 套，符合条件的配置共 ${query.count.toLocaleString('zh-CN')} 套。${query.count>1000?'复算耗时较长，可先增加限制。':''}`,'全部复算',launch);
  }
 }

@@ -1,0 +1,49 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const {pathToFileURL}=require('node:url');
+const base=pathToFileURL(path.resolve(process.argv[2]||'dist')+path.sep).href;
+const tmp=process.env.SCREEN_DIR;
+(async()=>{
+const browser=await chromium.launch({channel:'msedge',headless:true,args:['--disable-background-networking','--disable-sync','--no-first-run']});
+try {
+const page=await browser.newPage({viewport:{width:1440,height:920}});
+const err=[];page.on('pageerror', e=>{err.push(e.message);console.log(e.message)});
+page.on('console',msg=>{if(['error','warning'].includes(msg.type()))console.log(msg.text().slice(0,140))});
+await page.route('http**/*',route=>route.abort());
+const L=id=>page.locator('#'+id);
+const txt=async sel=>(await page.locator(sel).first().textContent()).trim();
+const shot=async name=>tmp&&page.screenshot({path:tmp+name+'.png',fullPage:true});
+page.setDefaultTimeout(12000);
+const Ls=async(id,n)=>L(id).selectOption(String(n));
+const gold=async n=>{await L('gold').fill(String(n));await L('gold').press('Enter')};
+const choose=async (i,c,r,rule)=>{await Ls('c'+i,c);await Ls('r'+i,r);await Ls('rule'+i,rule)};
+await page.goto(base+'calculator.html');
+await gold(11);await choose(0,2,0,'must');for(let i=1;i<=3;i++)await choose(i,0,0,'owned');await choose(4,2,1,'must');
+const expect=async x=>assert.equal(await txt('#best .num'),x);
+const pool=async mode=>page.locator('[data-pool="'+mode+'"]').click();
+const chosen=()=>page.locator('#pool [aria-pressed="true"]').getAttribute('data-pool');
+const fit=async()=>{const ext=await page.evaluate(()=>[document.documentElement.scrollWidth-innerWidth, ...Array.from(document.querySelectorAll('#pool button')).map(n=>n.scrollWidth-n.clientWidth)]);assert.ok(ext.every(x=>x<2),'overflows '+ext)};
+await expect('51.92');assert.equal(await chosen(),'all');
+await pool('character');assert.match(await txt('#recalc'),/64 套/);await expect('51.92');
+assert.equal(await txt('#used'),'10 金');assert.match(await txt('#best .gear'),/超越之匙 精1/);
+await pool('weapon');await expect('49.62');assert.match(await txt('#recalc'),/46 套/);
+assert.match(await txt('#best .upgrade'),/白湖冬羽精1/);assert.match(await txt('.altrow .score'),/48.67/);
+assert.match(await txt('#best .sunk'),/达妮卡/);await shot('poolFull');
+await page.reload();assert.equal(await chosen(),'weapon');await expect('49.62');assert.equal(await L('rule4').inputValue(),'must');
+await L('plus').click();await expect('50.84');assert.match(await txt('#recalc'),/82 套/);
+await pool('character');await expect('62.79');assert.match(await txt('#recalc'),/138 套/);
+await L('minus').click();await L('minus').click();await expect('47.45');await pool('weapon');await expect('47.45');
+await L('plus').click();await expect('49.62');
+for(const width of [320,360,390,600,780,856,1024,1172,1360]){await page.setViewportSize({width,height:850});await fit()}
+await page.setViewportSize({width:390,height:840});await shot('poolMobile');
+await L('clear').click();assert.equal(await chosen(),'weapon');assert.match(await txt('.empty p'),/已有角色/);
+await L('undo').click();await expect('49.62');
+await gold(13);await page.locator('#progress').waitFor();await pool('character');assert.equal(await chosen(),'character');
+assert.equal(await page.locator('iframe').count(),0);
+await gold(11);await expect('51.92');assert.equal(await txt('#count'),'63 套');
+await L('reset').click();assert.equal(await chosen(),'all');await expect('128.02');
+console.log('Pool selection and mobile, persistence, reset, in-flight cancellation all passed');
+assert.deepEqual(err,[]);console.log('browser OK')
+}finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

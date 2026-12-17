@@ -6,7 +6,14 @@
 <div class="stepper"><button id="minus" aria-label="减少一金">−</button><input id="gold" type="number" inputmode="numeric" min="0" max="35" step="1" value="14"><button id="plus" aria-label="增加一金">+</button></div></div>
 <input aria-label="调整总金数" id="slide" type="range" min="0" max="35" step="1" value="14">
 <div id="ticks" class="line"></div>
+<div class="pool-row"><b id="pool-label">新增投入</b>
+<div id="pool" role="group" aria-labelledby="pool-label">
+<button type="button" data-pool="all" aria-pressed="true">不限</button>
+<button type="button" data-pool="character" aria-pressed="false">仅角色池</button>
+<button type="button" data-pool="weapon" aria-pressed="false">仅武器池</button>
+</div></div>
 <div class="summary"><div>已计入 <strong id="used"></strong></div><i></i><div>还可投入 <strong id="left"></strong></div><a class="quick" href="#output" id="quick"></a></div>
+<p id="pool-hint" hidden></p>
 </div>
 <div class="conditions">
 <div class="line"><h2>角色配置</h2><button class="text clear" id="clear">清空配置</button></div>

@@ -4,15 +4,22 @@ const Solver = (() => {
   const five = names.slice(0,5);
   const sigs = ['秘星典谕','银昼','白湖冬羽','春潮','超越之匙'];
   const cost = ({c,r}) => c+1+r;
-  const initial = (budget=14) => ({budget,lead:-1,only5:false,distinct:false,
+  const initial = (budget=14) => ({budget,pool:'all',lead:-1,only5:false,distinct:false,
     units:five.map(()=>({c:-1,r:0,rule:'owned'}))});
   const integer=(n,lo,hi)=>Number.isInteger(n)&&n>=lo&&n<=hi;
   function valid(s) {
     return s && integer(s.budget,0,35) && [-1,0,1,4].includes(s.lead)
+      && (s.pool===undefined||['all','character','weapon'].includes(s.pool))
       && typeof s.only5==='boolean' && typeof s.distinct==='boolean'
       && Array.isArray(s.units) && s.units.length===5 && s.units.every(u=>u&&
         integer(u.c,-1,6) && integer(u.r,0,5) && ['owned','fixed','bench','must','out'].includes(u.rule)
         && (u.c>=0 || (u.r===0 && !['must','fixed'].includes(u.rule))));
+  }
+  // Only a positive delta is a purchase. Already owned signature weapons remain usable.
+  function permits(pool,u,c,r) {
+    if(pool==='character')return r<=u.r;
+    if(pool==='weapon')return c<=u.c;
+    return true;
   }
   function decode(data) {
     return data.rows.map(([gold,dps,idx,...codes])=>{
@@ -31,6 +38,7 @@ const Solver = (() => {
     for(const m of row.members) {
       if(m.id>=5)continue;
       const u=s.units[m.id];
+      if(!permits(s.pool,u,m.c,m.r))return -1;
       if(m.c<u.c || (m.r>0 && m.r<u.r))return -1;
       if((u.rule==='fixed'||u.rule==='bench') && (m.c!==u.c || m.r!==u.r))return -1;
       total+=(m.c-u.c)+Math.max(0,m.r-u.r);
@@ -51,6 +59,7 @@ const Solver = (() => {
     else if(mandatory===31)error='四人队最多指定 4 位角色上场，请放开至少一位。';
     else if(s.lead!==-1 && (excluded&(1<<s.lead)))error='指定的主 C 已被排除，请更改主 C 或角色条件。';
     else if(s.only5 && five.filter((_,i)=>!(excluded&(1<<i))).length<4)error='可用五星不足四人，请允许四星补位或减少排除的角色。';
+    else if(s.pool==='weapon'&&s.budget>0&&s.units.every(u=>u.c===-1))error='仅武器池不能新增角色。请先填写已有角色，或切换到「不限」。';
     if(!error || spent>s.budget) {
       for (const row of data) {
         const total=evaluate(row,s,spent,mandatory,excluded);
@@ -84,6 +93,6 @@ const Solver = (() => {
     }
     return {added,stored};
   }
-  return {names,five,sigs,initial,cost,valid,decode,solve,changes};
+  return {names,five,sigs,permits,initial,cost,valid,decode,solve,changes};
 })();
 if (typeof module!=='undefined' && module.exports) module.exports=Solver;
