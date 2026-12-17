@@ -21,6 +21,24 @@ const choose=async (i,c,r,rule)=>{await Ls('c'+i,c);await Ls('r'+i,r);await Ls('
 await page.goto(base+'calculator.html');
 const settle=async()=>page.waitForFunction(()=>document.querySelector('#recalc').innerText.includes('全档快算 ·'),null,{timeout:45000});
 const score=()=>txt('#best .num');
+for(const width of [1440,1024,768,390,320]){
+ await page.setViewportSize({width,height:980});
+ const result=await page.evaluate(()=>{
+  const a=document.querySelector('.allocation h2'),b=document.querySelector('.conditions h2');
+  const ga=a.getBoundingClientRect(),gb=b.getBoundingClientRect();
+  const r=a.closest('section').getBoundingClientRect();
+  const budget=document.querySelector('.budget').getBoundingClientRect();
+  return {aligned:Math.abs(ga.x-gb.x)<1,ordered:budget.bottom<=r.top+1&&r.bottom<=gb.top,
+    typography:[a,b].map(h=>[getComputedStyle(h).fontSize,getComputedStyle(h).fontWeight]),
+    labels:[a.textContent,b.textContent],fits:document.documentElement.scrollWidth<=innerWidth};
+ });
+ assert.deepEqual(result.labels,['新增投入','角色配置']);
+ assert.ok(result.aligned&&result.ordered&&result.fits,JSON.stringify(result));
+ assert.deepEqual(...result.typography);
+ console.log(width,result.typography[0]);
+ if(tmp&&[1440,390].includes(width))await L('settings').screenshot({path:tmp+'section'+width+'.png'});
+}
+await page.setViewportSize({width:1440,height:920});
 await gold(13);
 for(let i=0;i<5;i++)await choose(i,[2,2,0,0,2][i],0,'owned');
 await settle();

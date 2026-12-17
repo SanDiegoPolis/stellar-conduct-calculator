@@ -9,13 +9,13 @@
 <div class="summary"><div>已计入 <strong id="used"></strong></div><i></i><div>还可投入 <strong id="left"></strong></div><a class="quick" href="#output" id="quick"></a></div>
 
 </div>
+<section class="allocation" aria-label="新增预算分配">
+<div class="line"><h2>新增投入</h2><label class="check"><input id="autoSplit" type="checkbox" checked>自动分配</label></div>
+<div class="pool-counters"><div class="quota">角色池<span><button type="button" data-split="character" data-delta="-1" aria-label="角色池减少一金">−</button><input type="number" id="characterGold" inputmode="numeric" min="0" step="1" aria-label="角色池金数"><button type="button" data-split="character" data-delta="1" aria-label="角色池增加一金">+</button></span></div><div class="quota">武器池<span><button type="button" data-split="weapon" data-delta="-1" aria-label="武器池减少一金">−</button><input type="number" id="weaponGold" inputmode="numeric" min="0" step="1" aria-label="武器池金数"><button type="button" data-split="weapon" data-delta="1" aria-label="武器池增加一金">+</button></span></div></div>
+</section>
 <div class="conditions">
 <div class="line"><h2>角色配置</h2>
 <button class="text clear" id="clear">清空配置</button></div>
-<section class="allocation" aria-label="新增预算分配">
-<div class="line"><b>新增投入</b><label class="check"><input id="autoSplit" type="checkbox" checked>自动分配</label></div>
-<div class="pool-counters"><div class="quota">角色池<span><button type="button" data-split="character" data-delta="-1" aria-label="角色池减少一金">−</button><input type="number" id="characterGold" inputmode="numeric" min="0" step="1" aria-label="角色池金数"><button type="button" data-split="character" data-delta="1" aria-label="角色池增加一金">+</button></span></div><div class="quota">武器池<span><button type="button" data-split="weapon" data-delta="-1" aria-label="武器池减少一金">−</button><input type="number" id="weaponGold" inputmode="numeric" min="0" step="1" aria-label="武器池金数"><button type="button" data-split="weapon" data-delta="1" aria-label="武器池增加一金">+</button></span></div></div>
-</section>
 <div class="legend fields"><span>角色</span><span>命座</span><span>专武</span><span>条件</span></div>
 <div id="units"></div>
 <div class="filters" role="group" aria-label="队伍筛选">
