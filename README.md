@@ -1,12 +1,12 @@
 # 星超导配队计算器
 
-[在线计算器](https://stellar-conduct-calculator.donlevin.chatgpt.site/calculator) · [项目介绍](https://stellar-conduct-calculator.donlevin.chatgpt.site) · [武器校对报告](DPS-audit.md)
+[GitHub Pages 计算器](https://sandiegopolis.github.io/stellar-conduct-calculator/calculator.html) · [在线计算器](https://stellar-conduct-calculator.donlevin.chatgpt.site/calculator) · [项目介绍](https://stellar-conduct-calculator.donlevin.chatgpt.site) · [武器校对报告](DPS-audit.md)
 
 ## 获取与构建
 
 从 GitHub 的 Actions 页面打开主分支最新成功的 Calculator 运行，下载页面底部的构建产物，解压后将两个 HTML 文件放在同一目录中打开。源码仓库不跟踪 `dist/`，从源码运行时请先按下方「构建和验收」生成页面。
 
-GitHub Actions 在推送和拉取请求时执行单元测试、核对演示排名并构建静态页面。只有主分支推送通过时才会生成下载包，保留 30 天。下载包支持快算和已收录的复算数据，未包含本机精算引擎。需要现场复算时请使用在线计算器。此流程不会自动更新公开站点。
+GitHub Actions 在推送和拉取请求时执行单元测试、核对演示排名并构建静态页面。只有主分支推送通过时才会生成下载包，保留 30 天。下载包支持快算和已收录的复算数据，未包含本机精算引擎。需要现场复算时请使用在线计算器。主分支通过检查后也会构建并自动更新 GitHub Pages 完整版，包含精算功能。它使用 `deploy/pages-runtime` 分支保留的已发布计算器快照，构建时校验模拟器哈希并重新嵌入当前 worker。原 GPT Sites 站点使用独立部署流程。
 
 为已经抽到部分角色的玩家比较 0 到 35 金的配队。直接双击 `dist/calculator.html`，或从 `dist/index.html` 进入展示页。两个页面可在本地离线打开，放在同一目录即可互相跳转。无需登录，页面不上传数据。浏览器允许本地存储时，刷新可恢复设置。移动本地文件或切换浏览器可能无法沿用记录。展示页的预算试算使用独立示例，关闭示例后可回到个人配置。
 

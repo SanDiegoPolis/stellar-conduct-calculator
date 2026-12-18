@@ -51,3 +51,45 @@ jobs:
             dist/calculator.html
           if-no-files-found: error
           retention-days: 30
+      - name: Check out pinned published runtime
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/checkout@v5
+        with:
+          ref: b16ef54c11c35eea03806444165f97c8fe2e5d9f
+          path: .cache/pages-reference
+          persist-credentials: false
+      - name: Build complete Pages site
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        run: |
+          python build.py --runtime-html .cache/pages-reference/calculator.html
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          page = Path('dist/calculator.html').read_text(encoding='utf-8')
+          assert re.search(r'<script id="local-lib" type="application/octet-stream">[A-Za-z0-9+/=]+</script>', page)
+          assert 'id="poolPick"' in page and 'SanDiegoPolis · Codex' in page
+          assert '@@' not in page
+          PY
+      - name: Prepare Pages artifact
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy verified Pages artifact
+        id: deployment
+        uses: actions/deploy-pages@v4
